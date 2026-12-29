@@ -1,0 +1,73 @@
+appId: com.hlabs.desktop
+productName: HLabs
+copyright: MIT License
+asar: true
+directories:
+  output: release
+  buildResources: build
+files:
+  - lib/**/*
+  - assets/**/*
+  - package.json
+  # The staging script strips source maps from the bundled runtime; the asar is
+  # produced by tsc and would otherwise ship lib/*.js.map inside the release.
+  - '!**/*.map'
+extraResources:
+  - from: .runtime
+    to: runtime
+    filter:
+      - '**/*'
+      # Chat data written by a smoke/accept run (or by a manual server run) in the
+      # runtime directory must never ship: it holds real conversations once the
+      # app has been used from there.
+      - '!**/.hlabs-data/**'
+      # Timestamped backups made by scripts/sync-server.mjs — `<name>.bak-<ts>`
+      # directories, so both the directory itself and everything below it have to
+      # be excluded (`*.bak-*` alone leaves the directory's contents matched).
+      - '!**/*.bak-*'
+      - '!**/*.bak-*/**'
+      # The `!**/*.map` entry in `files:` above only covers the asar. The staged
+      # runtime is copied as resources and used to carry 12,066 source maps
+      # (~96 MB, mostly the harness's node_modules) into every .dmg — the comment
+      # at the top claimed the staging script strips them, which is true for
+      # `server/dist` only.
+      - '!**/*.map'
+mac:
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  # Two signing paths, both real:
+  #
+  #   no credentials (default) → `identity: null` makes electron-builder skip
+  #       signing, and scripts/after-pack.cjs applies a fast ad-hoc signature so
+  #       an arm64 bundle can launch.
+  #   Developer ID             → `npm run dist:signed` overrides the identity with
+  #       `-c.mac.identity=$CSC_NAME` (and hardened runtime with
+  #       `-c.mac.hardenedRuntime=true`); electron-builder then signs after
+  #       after-pack and the artifact can be notarized (`npm run notarize`).
+  #
+  # The override has to come from the command line — a conditional `mac:` block
+  # cannot be expressed here, this file is plain YAML, not a template. Do not set
+  # `identity: null` for the signed build: it short-circuits electron-builder's
+  # signing step before CSC_NAME is even looked at.
+  #
+  # VERIFICATION STATUS: only the unsigned path has been exercised here. This
+  # machine reports `spctl --status` = "assessments disabled", so the acceptance
+  # run does NOT prove clean-Mac behaviour. With credentials set, re-run
+  # docs/ACCEPTANCE.md on a Gatekeeper-enabled Mac and check:
+  #   codesign -dv --verbose=4 release/mac-arm64/HLabs.app   # Authority=Developer ID…, flags=0x10000(runtime)
+  #   spctl -a -vvv -t install release/mac-arm64/HLabs.app    # accepted
+  #   xcrun stapler validate release/HLabs-*.dmg              # ticket stapled
+  identity: null
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  target:
+    - target: dmg
+      arch:
+        - arm64
+    - target: zip
+      arch:
+        - arm64
+dmg:
+  title: HLabs
+artifactName: HLabs-${version}-${arch}.${ext}
+afterPack: scripts/after-pack.cjs

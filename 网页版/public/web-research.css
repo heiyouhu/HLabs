@@ -1,0 +1,323 @@
+/* The search panel shares the same settings columns and theme tokens as models. */
+.ws-settings {
+  --ws-surface: color-mix(in srgb, var(--text-1) 4%, transparent);
+  --ws-line: color-mix(in srgb, var(--text-1) 11%, transparent);
+  --ws-accent: var(--brand-ink);
+}
+.ws-settings h3 {
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 25px 0 9px;
+}
+.ws-settings .ws-block {
+  border: 1px solid var(--ws-line);
+  border-radius: 16px;
+  padding: 0 18px;
+}
+.ws-row,
+.ws-key-entry {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  justify-content: space-between;
+}
+.ws-row,
+#ws-key-row {
+  padding: 15px 0;
+}
+.ws-block > * + * {
+  border-top: 1px solid var(--ws-line);
+}
+.ws-settings :is(strong, label) {
+  display: block;
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 550;
+  color: var(--text-1);
+}
+.ws-settings :is(.ws-block p, .ws-note, #ws-save) {
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.6;
+  margin-top: 3px;
+}
+.ws-settings p.ws-note {
+  margin-top: 14px;
+}
+.ws-settings :is(select, button, input[type='password']),
+.ws-filter input {
+  appearance: auto;
+  border-radius: 10px;
+  border: 1px solid var(--ws-line, var(--hairline));
+  height: 35px;
+  padding: 0 11px;
+  min-width: 0;
+  background: var(--ws-surface);
+  font: inherit;
+  font-size: 13px;
+  color: var(--text-1);
+}
+.ws-settings :is(select, button) {
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.ws-settings select {
+  min-width: 116px;
+  max-width: 48%;
+}
+.ws-settings :is(select, button):hover {
+  background: color-mix(in srgb, var(--text-1) 8%, transparent);
+}
+.ws-settings :is(input, select, button):focus-visible,
+.ws-filter input:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.ws-settings button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.ws-settings .ws-toggle {
+  appearance: none;
+  flex: 0 0 auto;
+  display: block;
+  width: 38px;
+  height: 22px;
+  border: none;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--text-1) 23%, transparent);
+  cursor: pointer;
+  padding: 3px;
+  transition: background 0.15s;
+}
+.ws-toggle:before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 100%;
+  background: white;
+  box-shadow: 0 1px 3px #0002;
+  transition: transform 0.15s;
+}
+.ws-settings .ws-toggle:checked {
+  background: var(--brand);
+}
+.ws-toggle:checked:before {
+  transform: translateX(16px);
+}
+.ws-key-entry {
+  margin: 8px 0 5px;
+  gap: 7px;
+}
+.ws-key-entry #ws-key {
+  flex: 1;
+  width: 0;
+}
+#ws-key-save:not(:disabled),
+#ws-test {
+  color: var(--ws-accent);
+  background: var(--brand-softer);
+  border-color: var(--brand-border);
+}
+#ws-test:hover {
+  background: var(--brand-soft);
+}
+#ws-key-clear {
+  color: var(--danger);
+}
+#ws-engine:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: var(--brand);
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: 2px;
+}
+#ws-result.ws-ok {
+  color: color-mix(in srgb, var(--success) 75%, var(--text-1));
+}
+#ws-result.ws-error,
+#ws-save {
+  color: var(--danger);
+}
+.ws-progress.process-step {
+  display: block;
+  padding: 4px 0 8px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.ws-caption {
+  font-weight: 550;
+}
+.ws-track,
+.ws-queries {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+.ws-track i {
+  flex: 1;
+  height: 3px;
+  border-radius: 6px;
+  background: var(--hairline);
+}
+.ws-track .is-filled {
+  background: var(--brand);
+}
+.ws-queries {
+  flex-wrap: wrap;
+  max-height: 114px;
+  overflow-y: auto;
+}
+.ws-queries:empty {
+  display: none;
+}
+.ws-queries span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 3px 9px;
+  border-radius: 8px;
+  color: var(--brand-ink);
+  background: var(--brand-softer);
+  font-size: 12px;
+}
+.ws-incomplete {
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--warning-soft);
+  padding: 9px 12px;
+  border-radius: 10px;
+  margin: 8px 0;
+}
+.ws-filter {
+  padding: 14px 18px 5px;
+}
+.ws-filter input {
+  width: 100%;
+  background: color-mix(in srgb, var(--text-1) 4%, transparent);
+}
+.ws-filter p {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 10px;
+}
+.search-results-drawer .search-result-card[hidden],
+.ws-settings [hidden] {
+  display: none;
+}
+.search-results-drawer .search-result-card {
+  flex: none;
+  overflow-wrap: anywhere;
+}
+.search-results-drawer .search-result-card.is-active {
+  background: var(--brand-softer);
+  box-shadow: inset 3px 0 var(--brand);
+}
+.message-content .research-clarify-card {
+  border: 1px solid var(--hairline);
+  border-radius: 20px;
+  padding: 22px;
+  max-width: 680px;
+  background: linear-gradient(162deg, var(--brand-softer), transparent 40%);
+  box-shadow: none;
+}
+.research-clarify-card .research-clarify-head {
+  font-size: 17px;
+  color: var(--text-1);
+  gap: 10px;
+  font-weight: 600;
+}
+.research-clarify-head svg {
+  width: 22px;
+  height: 22px;
+  color: var(--brand-ink);
+}
+.research-clarify-card .research-clarify-hint {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-3);
+  margin: 5px 0 18px;
+}
+.research-clarify-card .research-clarify-q {
+  gap: 8px;
+}
+.research-clarify-card .research-clarify-q-text {
+  font-size: 14px;
+  line-height: 1.6;
+  font-weight: 500;
+}
+.research-clarify-card .research-clarify-q textarea {
+  font-size: 14px;
+  line-height: 1.55;
+  min-height: 60px;
+  border-radius: 11px;
+  padding: 10px 12px;
+  resize: vertical;
+}
+.research-clarify-card .research-clarify-depth {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+.research-clarify-card .research-clarify-actions {
+  flex-wrap: wrap;
+  margin-top: 16px;
+  gap: 8px;
+}
+.research-clarify-actions button {
+  min-height: 36px;
+}
+@media (max-width: 600px) {
+  .ws-settings .ws-block {
+    padding: 0 13px;
+  }
+  .ws-settings .ws-row {
+    gap: 9px;
+  }
+  .ws-settings select {
+    min-width: 92px;
+    padding-inline: 5px;
+  }
+  .ws-settings .ws-key-entry button {
+    padding: 0 8px;
+  }
+  .message-content .research-clarify-card {
+    padding: 15px;
+    border-radius: 15px;
+  }
+  .research-clarify-card .research-clarify-actions {
+    justify-content: space-between;
+  }
+}
+.research-clarify-card .research-clarify-q textarea:not(:focus) {
+  background: color-mix(in srgb, var(--text-1) 2%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text-1) 14%, transparent);
+}
+.search-result-card .search-result-favicon-fallback,
+.process-favicon-cluster .search-result-favicon-fallback {
+  display: inline-grid;
+  place-items: center;
+  color: var(--brand-ink);
+  background: var(--brand-soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ws-settings.settings-panel select {
+  min-width: 116px;
+}
+@media (max-width: 600px) {
+  .ws-settings.settings-panel select {
+    min-width: 96px;
+  }
+  .settings-main .ws-settings .settings-panel-head {
+    margin-bottom: 16px;
+  }
+}

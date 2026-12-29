@@ -2,17 +2,94 @@ name: ci
 on:
   push:
   pull_request:
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        # Web app lives in 网页版/ after the web/desktop split.
+        working-directory: 网页版
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          # Match the engines floor (src uses Node 22.19+ features).
+          node-version: 22.19
           cache: npm
+          cache-dependency-path: 网页版/package-lock.json
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm audit --omit=dev
+      - run: npm run check
+      - run: npm run build
+      # Full suite runs here (includes typecheck of tests via npm run check).
+      # test:coverage enforces the line/branch floors, so coverage cannot decay
+      # silently.
+      - run: npm run test:coverage
+      # Fail only on high/critical advisories: moderate transitive findings in
+      # express's dependency tree must not block every push.
+      - run: npm audit --omit=dev --audit-level=high
+
+  # Browser-level end to end. The unit suites load `public/js/*.js` through a vm
+  # sandbox, which never evaluates `public/app.js` — the DOM glue where the
+  # defects that reach users actually live. This job drives the real UI in
+  # Chromium against a real server (the embedded harness stays off).
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: 网页版
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19
+          cache: npm
+          cache-dependency-path: 网页版/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-trace
+          path: 网页版/test-results/
+          retention-days: 7
+
+  # The desktop shell has its own typecheck/lint/test, and its packaging path is
+  # a separate pipeline that nothing used to exercise — a DMG could be built from
+  # code that fails its own suite. macOS is required: the stage/smoke scripts use
+  # rsync/du/tar/codesign and the bundled runtime is darwin-arm64.
+  desktop:
+    runs-on: macos-14
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: 桌面版
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19
+          cache: npm
+          cache-dependency-path: |
+            桌面版/package-lock.json
+            网页版/package-lock.json
+      - run: npm ci
+      # This job's default working-directory is 桌面版; the web app's lockfile
+      # and scripts live one level up. `--prefix 网页版` resolved to the
+      # non-existent 桌面版/网页版 and failed before any gate ran.
+      - name: Install the web app dependencies
+        working-directory: 网页版
+        run: npm ci
+      - name: Build the web app
+        working-directory: 网页版
+        run: npm run build
+      - run: npm run verify
+      # `stage` asserts `dist/` is fresh; CI builds the web app explicitly and
+      # skips a redundant second build. Vendored dsh is not in the repository.
+      - run: npm run stage -- --skip-dsh --skip-web-build
+      - run: npm run smoke -- --skip-dsh

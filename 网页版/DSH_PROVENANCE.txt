@@ -1,0 +1,12 @@
+# DeepSeek Harness shipped with HLabs for macOS arm64
+source_remote: https://github.com/deepseek-ai/deepseek-harness.git
+upstream_tag: dsh-v0.4.0-rc.1
+upstream_rev: a27af8b2726eccfcbdbffc1c79b5100248bb81bc
+upstream_rev_short: a27af8b272
+upstream_date: 2026-12-26T23:42:48+08:00
+npm_package: @deepseek-ai/dsh@0.4.0-rc.1
+node_runtime: node-v24.24.0-darwin-arm64
+vendored_at: 2026-12-28T16:08:40Z
+hlabs_patches: scripts/adapt-harness.mjs, HLabs-Fusion/桌面版/assets/fusion/stage.cjs
+# Install the exact npm package into a clean staging folder with Node 24.
+# Run node scripts/adapt-harness.mjs <staging folder> <Node 24 binary> before replacing dsh/.

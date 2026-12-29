@@ -1,0 +1,195 @@
+.depth-scale:has(input) {
+  display: block;
+  position: relative;
+  margin: 10px 5px 5px;
+}
+.depth-scale span {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.depth-scale input {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--ws-hover);
+  box-shadow: inset 0 0 0 1px #00000008;
+  cursor: pointer;
+}
+.depth-scale input::-webkit-slider-thumb {
+  appearance: none;
+  position: relative;
+  z-index: 1;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 1px #0000000f,
+    0 1px 4px #0002;
+}
+.depth-scale i {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: absolute;
+  inset: 0 12px;
+  pointer-events: none;
+}
+.depth-scale b {
+  background: var(--ws-muted);
+  opacity: 0.5;
+  border-radius: 50%;
+  width: 4px;
+  height: 4px;
+}
+/* Shared between the two document roots. Keep the native range input for
+   keyboard, touch and screen-reader navigation. */
+:is(#mode-control-menu, .code-effort) {
+  --effort-ink: var(--dsw-alias-label-primary, var(--text-1));
+  --effort-sub: var(--dsw-alias-label-secondary, var(--ws-muted));
+  --effort-track: color-mix(in srgb, var(--effort-ink) 10%, transparent);
+}
+.depth-scale input {
+  background: var(--effort-track);
+}
+.depth-scale b {
+  background: var(--effort-sub);
+}
+.depth-scale input::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  background: white;
+  border: 1px solid #0001;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px #0002;
+}
+body .code-effort {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 9px 12px 12px;
+  border-radius: 17px;
+  box-shadow:
+    0 6px 18px #00000019,
+    0 0 0 0.5px #0001;
+  box-sizing: border-box;
+  width: min(256px, calc(100vw - 24px));
+  background: var(--dsw-alias-bg-base, var(--bg-app-1, #fff));
+}
+body .code-effort .current-model,
+body .code-effort .effort-detail {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: none;
+  border: none;
+  color: var(--effort-sub);
+  font-size: 12px;
+  min-height: 19px;
+  line-height: 19px;
+  padding: 0 3px;
+  cursor: pointer;
+  gap: 3px;
+}
+body .code-effort .current-model:hover,
+body .code-effort .effort-detail:hover {
+  color: var(--effort-ink);
+}
+
+/* The purple wash and the particles live on pseudo-elements so they can
+   cross-fade with the plain track instead of swapping backgrounds in a single
+   frame. The comfortable stop ticks (b) fade out underneath them. */
+.depth-scale i::before,
+.depth-scale i::after {
+  content: '';
+  position: absolute;
+  border-radius: 14px;
+  opacity: 0;
+  pointer-events: none;
+}
+.depth-scale i::before {
+  inset: 0 -12px;
+  background: linear-gradient(115deg, #b391fa, #8853ea 45%, #7339d7 70%, #a065f3);
+}
+.depth-scale i::after {
+  inset: 0 2px 0 -12px;
+  background:
+    radial-gradient(circle at 9px 8px, #fff 0.85px, transparent 1.3px) 0 0/37px 24px,
+    radial-gradient(circle at 6px 18px, #fffb 1px, transparent 1.45px) 0 0/29px 24px,
+    radial-gradient(circle at 14px 12px, #fff9 0.72px, transparent 1.1px) 0 0/23px 24px,
+    radial-gradient(circle at 18px 6px, #fffa 0.72px, transparent 1px) 0 0/53px 24px;
+}
+.depth-scale.at-maximum i::before,
+.depth-scale.at-maximum i::after {
+  opacity: 1;
+}
+.depth-scale.at-maximum b {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+/* When JS marks the slider as motion-enabled, a decorative thumb follows
+   --depth-progress so it can glide between steps. The native range input is
+   kept intact underneath for dragging and keyboard control. */
+.depth-scale.depth-motion input::-webkit-slider-thumb {
+  opacity: 0;
+}
+.depth-scale.depth-motion input::-moz-range-thumb {
+  opacity: 0;
+}
+.depth-scale.depth-motion::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: calc((100% - 27px) * var(--depth-progress, 0));
+  z-index: 2;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: white;
+  box-shadow:
+    0 0 0 1px #0000000f,
+    0 1px 4px #0002;
+  transform: translateY(-50%) scale(var(--depth-stretch, 1), var(--depth-squash, 1));
+  transform-origin: center;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .depth-scale b {
+    transition:
+      opacity 260ms ease,
+      transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .depth-scale i::before,
+  .depth-scale i::after {
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* One loop = exact whole numbers of each layer's tile width, so the particle
+     field keeps scrolling seamlessly. Different multiples give the four layers
+     different apparent speeds (37 / 29 / 34.5 / 53 px per second). */
+  .depth-scale.at-maximum i::after {
+    animation: stellar 2s linear infinite;
+  }
+  @keyframes stellar {
+    from {
+      background-position:
+        0 0,
+        0 0,
+        0 0,
+        0 0;
+    }
+    to {
+      background-position:
+        74px 0,
+        -58px 0,
+        69px 0,
+        -106px 0;
+    }
+  }
+}

@@ -1,0 +1,77 @@
+node_modules/
+dist/
+.env
+.env.*.local
+*.log
+.DS_Store
+.playwright-mcp/
+.zcode/
+.trae/
+.workbuddy/
+.claude/settings.local.json
+# Agent worktrees are full source copies — committing them duplicates the tree.
+# Depth-agnostic: they appear under each app dir (e.g. 网页版/.claude/worktrees/).
+**/.claude/worktrees/
+
+.reasonix/
+
+# Vendored DeepSeek Harness (scripts/vendor-dsh.sh, DST="$ROOT/dsh") and its
+# isolated data home. Anchored to that one path on purpose: a bare `dsh/` also
+# matches src/services/dsh/, the module directory services/dsh.ts imports from —
+# so the source modules would have been silently excluded from the repository
+# and a fresh clone would not build.
+/网页版/dsh/
+.dsh-home/
+
+# Chat data (conversations/memories/settings, incl. provider keys) when the app
+# runs with its default HLABS_DATA_HOME inside the source tree.
+.hlabs-data/
+
+# GUI 黑盒测试产物
+gui-test-assets/
+gui-test-screenshots/
+
+# Desktop build-owned artifacts under 桌面版/
+桌面版/lib/
+桌面版/.runtime/
+桌面版/.cache/
+桌面版/release/
+
+# Coverage run output (parsed by scripts/check-coverage-floors.mjs)
+.coverage-raw.txt
+
+# Playwright E2E output (traces, screenshots, the HTML report)
+网页版/test-results/
+网页版/playwright-report/
+网页版/blob-report/
+
+# ===== ↑ 以上同步自 .gitignore（「从 .gitignore 同步」只重写以上部分）=====
+.git/
+.hg/
+.svn/
+bower_components/
+jspm_packages/
+__pycache__/
+site-packages/
+venv/
+coverage/
+htmlcov/
+lcov-report/
+cmakefiles/
+cmake-build-*/
+bazel-*/
+pods/
+deriveddata/
+storybook-static/
+playwright-report/
+test-results/
+allure-results/
+allure-report/
+cdk.out/
+*.egg-info/
+*.dist-info/
+eggs/
+pip-wheel-metadata/
+wheels/
+# ----- ↑ 以上为 ZCode 默认排除规则（自定义规则请写在本行下方，不会被同步/恢复改动）-----
+# 自定义规则写在下方（本行提示可删除）

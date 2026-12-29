@@ -1,0 +1,51 @@
+{
+  "name": "hlabs-desktop",
+  "version": "3.0.0",
+  "description": "HLabs Desktop — Electron shell that boots the local HLabs server and DeepSeek Harness",
+  "private": true,
+  "license": "MIT",
+  "main": "lib/main.js",
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('lib',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint --max-warnings 0 electron tests scripts",
+    "format": "prettier --write \"electron/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,cjs}\" \"*.json\" \"*.yml\" \"*.md\"",
+    "format:check": "prettier --check \"electron/**/*.ts\" \"tests/**/*.ts\" \"scripts/**/*.{mjs,cjs}\" \"*.json\" \"*.yml\"",
+    "test": "NODE_ENV=test tsx --test --test-force-exit tests/*.test.ts",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run check:lib-fresh && npm run check:server-fresh",
+    "check:lib-fresh": "node scripts/check-lib-fresh.mjs",
+    "check:server-fresh": "node scripts/check-server-fresh.mjs",
+    "verify": "npm run check && npm test",
+    "stage": "node scripts/prepare-runtime.mjs",
+    "stage:prune": "node scripts/prepare-runtime.mjs --prune",
+    "sync:server": "node scripts/sync-server.mjs",
+    "smoke": "node scripts/smoke-runtime.mjs",
+    "smoke:app": "node scripts/smoke-app.mjs",
+    "smoke:pruned": "node scripts/smoke-runtime.mjs --pruned",
+    "adopt:pruned": "node scripts/smoke-runtime.mjs --pruned --adopt-pruned",
+    "accept": "node scripts/acceptance-runtime.mjs",
+    "merge:dsh-home": "node scripts/merge-dsh-homes.mjs",
+    "dev": "npm run build && npm --prefix ../网页版 run build && electron .",
+    "start": "npm run build && electron .",
+    "dist": "npm run stage && npm run build && electron-builder --mac --arm64",
+    "dist:signed": "node scripts/dist-signed.mjs",
+    "dist:dir": "npm run stage && npm run build && electron-builder --mac --arm64 --dir",
+    "notarize": "node scripts/notarize.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@types/node": "^24.13.3",
+    "electron": "^44.3.0",
+    "electron-builder": "^26.15.3",
+    "eslint": "^9.17.0",
+    "globals": "^17.11.0",
+    "prettier": "^3.4.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "typescript-eslint": "^8.19.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  }
+}

@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/png" href="/assets/logo.png?v=4" />
+    <link rel="shortcut icon" href="/assets/logo.png?v=4" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; worker-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self' http://127.0.0.1:*; object-src 'none'; base-uri 'none'"
+    />
+    <title>HLabs — AI Chat</title>
+    <!-- theme-boot.js 必须先于样式表：它把 hlabs_theme 解析成 data-theme 写到
+         <html> 上，错位就会出现一帧错误主题。CSP 是 script-src 'self'，
+         所以只能外部同源文件（内联会被拦）。 -->
+    <script src="/theme-boot.js?v=1"></script>
+    <script src="/mode-bridge.js?v=13"></script>
+    <link rel="stylesheet" href="/mode-transition.css?v=5" />
+    <link rel="stylesheet" href="/vendor/github-dark.min.css?v=1" />
+    <link rel="stylesheet" href="/theme.css?v=8" />
+    <link rel="stylesheet" href="/styles.css?v=23" />
+
+    <link rel="stylesheet" href="/dsh-frame.css?v=7" />
+    <link rel="stylesheet" href="/workspace.css?v=9" />
+    <link rel="stylesheet" href="/chat-choices.css?v=1" />
+    <link rel="stylesheet" href="/web-research.css?v=1" />
+  </head>
+  <body>
+    <!-- ─── Sidebar ─── -->
+    <div id="sidebar-scrim" class="sidebar-scrim" hidden></div>
+    <aside id="sidebar" class="sidebar">
+      <div class="desk-bar"><button id="desk-back" data-desktop="back" type="button" title="后退" aria-label="后退" class="desk-tool"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg></button><button id="desk-forward" data-desktop="forward" type="button" title="前进" aria-label="前进" class="desk-tool"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button></div>
+      <div class="sidebar-header">
+        <div class="sidebar-top">
+          <div id="mode-capsule" class="workspace-picker">
+            <button type="button" id="workspace-switch" aria-expanded="false" aria-controls="workspace-options">HLabs</button>
+            <div id="workspace-options" hidden>
+              <button type="button" class="mode-capsule-item active" data-mode="chat" data-i18n-attr="title:ui.modeChat" aria-current="true">HLabs<small data-i18n="ui.chatHint">创建、学习和探索</small></button>
+              <button type="button" class="mode-capsule-item" data-mode="code" data-i18n-attr="title:ui.modeCode">HLabs Code<small data-i18n="ui.codeHint">构建、调试和发布</small></button>
+            </div>
+          </div>
+          <div class="sidebar-actions"><button class="sidebar-icon-btn" type="button" id="group-dates" data-i18n-attr="title:ui.groupDates;aria-label:ui.groupDates" title="按日期分组" aria-label="按日期分组" aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M6 12h12M9 18h6"/></svg></button>
+            <button
+              id="search-trigger"
+              class="sidebar-icon-btn"
+              title="搜索历史"
+              data-i18n-attr="title:ui.searchHistory"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <path d="M21 21l-4.35-4.35" />
+              </svg>
+            </button>
+            <button
+              id="sidebar-toggle"
+              class="sidebar-icon-btn"
+              title="折叠侧栏"
+              data-i18n-attr="title:ui.collapseSidebar"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button
+          id="new-chat-btn"
+          class="new-chat-btn"
+          title="新对话"
+          data-i18n-attr="title:ui.newChat"
+        >
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <path stroke-linejoin="round" stroke-linecap="round" d="M12 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-6M16 4l4 4M9 15l1-4 8-8a2 2 0 0 1 3 3l-8 8z"/>
+          </svg>
+          <span data-i18n="ui.startNewChat">新聊天</span>
+        </button>
+        <button class="sidebar-nav-row" type="button" data-work-panel="memory"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 10a8 8 0 1112 7v2H8v-2a8 8 0 01-4-7zM9 22h6M12 18v-6l3-3m-3 3L9 9"/></svg><span data-i18n="app.navMemory">记忆</span></button>
+        <button class="sidebar-nav-row" type="button" data-work-panel="models"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg><span data-i18n="ui.more">更多</span></button>
+      </div>
+      <div class="workspace-scroll">
+        <button class="group-toggle" type="button" aria-expanded="false" aria-controls="pin-list" data-i18n="ui.pinned">置顶</button>
+        <div id="pin-list" hidden></div>
+        <button class="group-toggle" type="button" aria-expanded="false" aria-controls="project-fold"><span data-i18n="ui.projects">项目</span><span id="current-project-name"></span></button>
+        <div id="project-fold" hidden>
+          <div class="project-bar">
+            <svg
+              class="project-bar-icon"
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
+            <select
+              id="project-select"
+              class="project-select"
+              aria-label="切换项目"
+              data-i18n-attr="aria-label:app.projectSwitcher"
+            ></select>
+          </div>
+          <div id="other-projects"></div>
+        </div>
+        <div class="recent-label" data-i18n="ui.recent">最近</div>
+        <div id="history-list" class="history-list"></div>
+      </div>
+      <div class="sidebar-footer">
+        <div class="sidebar-footer-row">
+          <button id="jarvis" data-desktop="voice" type="button" title="Jarvis · 开始聆听" aria-label="Jarvis · 开始聆听" class="desk-tool"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path fill="currentColor" stroke="none" d="M6 3Q9-1 14 2Q19 1 20 6Q25 9 22 14Q22 19 17 20Q14 25 9 22Q4 23 3 17Q-1 14 2 9Q1 5 6 3Z"/><path d="M8 8Q8 7 10 7.5L17 10Q19 11 17 12L14 13.5 12.5 17Q11 19 10 16Z" fill="var(--bg-chrome)" stroke="none"/></svg></button>
+          <span class="sidebar-version">v3.0.0</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ─── Floating Nav (always top-left) ─── -->
+    <div class="nav-float">
+      <div class="nav-float-logo">
+        <img src="/assets/logo.png" alt="HLabs" />
+      </div>
+      <div class="nav-float-capsule">
+        <button
+          class="nav-btn"
+          id="nav-toggle"
+          title="切换侧栏"
+          data-i18n-attr="title:ui.toggleSidebar"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <line x1="9" y1="3" x2="9" y2="21" />
+          </svg>
+        </button>
+        <button class="nav-btn" id="nav-new-chat" title="新对话" data-i18n-attr="title:ui.newChat">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ─── Main Area ─── -->
+    <main id="main-area" class="main-area welcome-layout">
+      <div id="mode-label" class="mode-label" hidden></div>
+      <div id="messages-container" class="messages-container">
+        <!-- aria-live off：流式 token 每帧改写本区域，若设为 polite 会让读屏
+             逐字刷屏。回复完成/失败改由 #sr-announcer 一次性播报。 -->
+        <div id="messages" class="messages" aria-live="off">
+          <!-- Welcome -->
+          <div class="welcome">
+            <div class="welcome-head">
+              <h1 data-i18n="ui.welcomeHeading">随时可以开始。</h1>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <button
+        id="scroll-bottom-btn"
+        class="scroll-bottom-btn"
+        type="button"
+        style="display: none"
+        title="滚到底部"
+        aria-label="滚到底部"
+        data-i18n-attr="title:ui.scrollToBottom;aria-label:ui.scrollToBottom"
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <!-- Input Area -->
+      <div id="input-area" class="input-area is-locked">
+        <div class="input-wrapper">
+          <div id="composer-lock" class="composer-lock">
+            <p>
+              <strong data-i18n="app.composerLockedTitle">先连接模型，再开始对话</strong>
+              <span data-i18n="app.composerLockedHint">配置一次，之后就可以直接输入。</span>
+            </p>
+            <button id="composer-connect-btn" type="button" data-i18n="app.setupConnectAction">
+              连接模型
+            </button>
+          </div>
+          <!-- Attachments preview -->
+          <div id="attachment-preview" class="attachment-preview" style="display: none"></div>
+
+          <div
+            id="input-content"
+            class="input-content"
+            contenteditable="true"
+            role="textbox"
+            aria-multiline="true"
+            placeholder="输入消息… (Shift+Enter 换行)"
+            aria-label="输入消息… (Shift+Enter 换行)"
+            data-i18n-attr="placeholder:ui.inputPlaceholder;aria-label:ui.inputPlaceholder"
+          ></div>
+
+          <div class="input-bottom">
+            <div class="composer-tools">
+              <!-- Secondary capabilities live here so the resting composer stays
+                   down to three controls: add, model, send. -->
+              <button
+                id="tools-btn"
+                class="composer-icon-btn"
+                title="添加"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                data-i18n-attr="title:ui.add"
+              >
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                >
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </button>
+              <div id="tools-menu" class="composer-menu tools-menu" role="menu" hidden>
+                <button type="button" id="tools-menu-attach" role="menuitem">
+                  <svg
+                    class="menu-icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"
+                    />
+                  </svg>
+                  <span data-i18n="ui.toolsAttach">添加附件</span><small data-i18n="ui.fileHint">从电脑上传照片和文件</small>
+                </button>
+                <button
+                  type="button"
+                  id="search-toggle-btn"
+                  class="composer-menu-item composer-search-btn"
+                  role="menuitemcheckbox"
+                  aria-checked="false"
+                  aria-pressed="false"
+                  title="联网搜索"
+                  data-i18n-attr="title:ui.searchToggle"
+                >
+                  <svg
+                    class="menu-icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="12" cy="12" r="9" />
+                    <path d="M3 12h18" />
+                    <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z" />
+                  </svg>
+                  <span id="search-toggle-label" data-i18n="ui.searchToggle">联网搜索</span><small data-i18n="ui.searchHint">查找实时新闻和信息</small>
+                  <span class="menu-check" aria-hidden="true"></span>
+                </button>
+                <button
+                  type="button"
+                  id="tools-menu-research"
+                  role="menuitemcheckbox"
+                  aria-checked="false"
+                >
+                  <svg
+                    class="menu-icon"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <circle cx="11" cy="11" r="7" />
+                    <path d="M21 21l-4.3-4.3" />
+                    <path d="M8 11h6M11 8v6" />
+                  </svg>
+                  <span data-i18n="ui.toolsResearch">深度研究</span><small data-i18n="ui.researchHint">获取详细报告</small>
+                  <span class="menu-check" aria-hidden="true"></span>
+                </button>
+                <button type="button" id="tools-menu-compare" role="menuitem">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16M6 9h3M15 9h3M6 13h3M15 13h3"/></svg>
+                  <span data-i18n="ui.compare">多模型对比</span><small data-i18n="ui.compareHint">并排查看不同回答</small>
+                </button>
+                <button type="button" data-work-panel="projects" role="menuitem"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 6a2 2 0 012-2h5l2 3h7a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18"/></svg><span data-i18n="ui.inProject">在项目中工作</span><small data-i18n="ui.projectHint">管理项目与上下文</small></button>
+              </div>
+              <!-- Enabled tools surface as removable chips; disabled tools stay
+                   quietly inside the + menu. -->
+              <button
+                id="search-active-btn"
+                class="composer-pill-btn composer-search-btn"
+                type="button"
+                aria-pressed="false"
+                hidden
+                title="关闭联网搜索"
+                data-i18n-attr="title:ui.searchDisable"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18" />
+                  <path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18z" />
+                </svg>
+                <span data-i18n="ui.searchToggle">联网搜索</span>
+              </button>
+              <!-- Deep research armed pill: hidden until the + menu arms it.
+                   One-shot — sending clears it, like ChatGPT's deep research. -->
+              <button
+                id="research-mode-btn"
+                class="composer-pill-btn composer-research-btn"
+                type="button"
+                aria-pressed="false"
+                hidden
+                title="深度研究"
+                data-i18n-attr="title:ui.researchToggle"
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.9"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="M21 21l-4.3-4.3" />
+                  <path d="M8 11h6M11 8v6" />
+                </svg>
+                <span id="research-mode-label" data-i18n="ui.researchToggle">深度研究</span>
+              </button>
+            </div>
+            <div class="input-trailing">
+              <button
+                id="model-control-btn"
+                class="composer-pill-btn"
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span id="model-control-label" data-i18n="ui.model">模型</span><span id="depth-caption"></span>
+                <svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                >
+                  <polyline points="6 9 12 15 18 9" />
+                </svg>
+              </button>
+              <div
+                id="mode-control-menu"
+                class="composer-menu mode-control-menu"
+                role="menu"
+                hidden
+              ></div>
+              <button
+                id="send-btn"
+                class="send-btn"
+                title="发送"
+                disabled
+                data-i18n-attr="title:ui.send"
+              >
+                <svg
+                  class="icon-send"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <line x1="12" y1="19" x2="12" y2="5" />
+                  <polyline points="5 12 12 5 19 12" />
+                </svg>
+                <svg
+                  class="icon-stop"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <rect x="5" y="5" width="14" height="14" rx="2.5" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="starters">
+          <button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6m-6 4h4"/></svg><span data-i18n="ui.starterDoc">帮我提炼这份文档的要点和待办事项。</span></button>
+          <button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M8 14h3m-3 3h6"/></svg><span data-i18n="ui.starterMeeting">帮我准备下一场会议。</span></button>
+          <button type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></svg><span data-i18n="ui.starterCode">帮我审查一段代码，找出潜在问题。</span></button>
+        </div>
+      </div>
+
+      <!-- Hidden file input -->
+      <input
+        type="file"
+        id="file-input"
+        accept="image/*,.pdf,.docx,.txt,.md,.markdown,.json,.csv,.js,.mjs,.cjs,.ts,.tsx,.jsx,.html,.css,.py,.java,.go,.rs,.sh,.yml,.yaml,.toml,.xml,.sql"
+        multiple
+        style="display: none"
+      />
+    </main>
+
+    <!-- ─── Search Modal ─── -->
+    <!--
+      Dialog semantics: the settings modal already had role="dialog",
+      aria-modal and a focus trap; this one had none, so a screen reader
+      announced its contents as ordinary page content and Tab could walk out of
+      it into the page behind. search-modal.js owns open/close (openSearchModal /
+      closeSearchModal) and applies the trap.
+    -->
+    <div
+      id="search-modal"
+      class="search-modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="search-modal-title"
+      style="display: none"
+    >
+      <div class="search-modal">
+        <h2 id="search-modal-title" class="sr-only" data-i18n="ui.searchHistory">搜索历史</h2>
+        <div class="search-modal-header">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <input
+            id="search-modal-input"
+            class="search-modal-input"
+            placeholder="搜索历史对话…"
+            aria-label="搜索历史对话…"
+            data-i18n-attr="placeholder:ui.searchHistoryPlaceholder;aria-label:ui.searchHistoryPlaceholder"
+            autofocus
+          />
+          <button class="search-modal-close" aria-label="关闭" data-i18n-attr="aria-label:ui.close">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div class="search-modal-results" id="search-modal-results">
+          <div class="search-empty" data-i18n="ui.searchEmpty">输入关键词搜索历史对话</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ─── Git commit dialog ─── -->
+    <!-- Search results drawer (opens on citation / source click) -->
+    <div
+      id="search-results-drawer"
+      class="search-results-drawer"
+      style="display: none"
+      aria-hidden="true"
+    >
+      <div class="search-results-drawer-header">
+        <span class="search-results-drawer-title" data-i18n="ui.searchResults">搜索结果</span>
+        <button
+          type="button"
+          id="search-results-close"
+          class="search-results-close"
+          aria-label="关闭"
+          data-i18n-attr="aria-label:ui.close"
+        >
+          ×
+        </button>
+      </div>
+      <div id="search-results-list" class="search-results-list"></div>
+    </div>
+    <div id="search-results-backdrop" class="search-results-backdrop" style="display: none"></div>
+
+    <!-- 读屏专用播报区：流式回复结束时一次性朗读，避免逐 token 刷屏 -->
+    <div
+      id="sr-announcer"
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    ></div>
+
+    <script src="/vendor/marked.min.js?v=1"></script>
+    <script src="/vendor/highlight.min.js?v=1"></script>
+    <script src="/vendor/purify.min.js?v=1"></script>
+    <script src="/js/i18n.js?v=1"></script>
+    <script src="/js/i18n-ui.js?v=5"></script>
+    <script src="/js/hlabs-utils.js?v=290"></script>
+    <script src="/js/app-i18n-dict.js?v=290"></script>
+    <script src="/js/attachments.js?v=1"></script>
+    <script src="/js/project.js?v=2"></script>
+    <script src="/js/local-providers.js?v=1"></script>
+    <script src="/js/search-query.js?v=1"></script>
+    <script src="/storage.js?v=12"></script>
+    <script src="/js/sync.js?v=2"></script>
+    <!-- app.js 的拆分模块：必须先于 app.js 加载（app.js 在 init 时取 window.HLabsXxx 桥接）。 -->
+    <script src="/js/markdown-render.js?v=1"></script>
+    <script src="/js/usage-cost.js?v=1"></script>
+    <script src="/js/export-markdown.js?v=1"></script>
+    <script src="/js/process-timeline.js?v=290"></script>
+    <script src="/js/history-list.js?v=2"></script>
+    <script src="/js/model-settings-ui.js?v=1"></script>
+    <script src="/js/message-list-ui.js?v=290"></script>
+    <script src="/js/profile.js?v=3"></script>
+    <script src="/js/chat-choices.js?v=1"></script>
+    <script src="/js/web-research.js?v=1"></script>
+    <script src="/js/search-modal.js?v=1"></script>
+    <script src="/app.js?v=50"></script>
+    <script src="/mode-capsule.js?v=5"></script>
+    <script src="/effort-motion.js?v=2"></script>
+
+    <script src="/dsh-frame.js?v=11"></script>
+    <!-- Desktop shell only: no-op in a browser (window.hlabsDesktop is absent). -->
+    <script src="/shell-status.js?v=1"></script>
+  </body>
+</html>

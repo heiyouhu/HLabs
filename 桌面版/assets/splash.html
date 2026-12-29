@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'"
+    />
+    <title>HLabs</title>
+    <style>
+      :root {
+        /* light + dark：启动图不跑脚本（CSP default-src 'none'），深浅色只能
+           由系统偏好经媒体查询决定。窗口底色（main.ts）用同一套判据。 */
+        color-scheme: light dark;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        font-family:
+          -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Helvetica Neue',
+          sans-serif;
+        background: #ffffff;
+        color: #0f172a;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow: hidden;
+      }
+      @media (prefers-color-scheme: dark) {
+        html,
+        body {
+          /* 与网页版 theme.css 的 --bg-app-1 / --text-1 对齐 */
+          background: #0f1115;
+          color: #e9edf5;
+        }
+      }
+      .wrap {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+      }
+      .logo {
+        width: 56px;
+        height: 56px;
+        border-radius: 14px;
+        background: #0a4dff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 10px 30px rgba(10, 77, 255, 0.25);
+      }
+      .logo svg {
+        width: 30px;
+        height: 30px;
+      }
+      .title {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: 0.02em;
+      }
+      .status {
+        font-size: 12.5px;
+        color: #64748b;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .spinner {
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        border: 2px solid #dbeafe;
+        border-top-color: #0a4dff;
+        animation: spin 0.9s linear infinite;
+      }
+      @keyframes spin {
+        to {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div class="logo">
+        <svg viewBox="0 0 50 50" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path
+            d="M13 19 L25 33 L37 19"
+            stroke="#ffffff"
+            stroke-width="6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </div>
+      <div class="title">HLabs</div>
+      <div class="status"><span class="spinner"></span>正在启动本地服务与 DeepSeek Harness…</div>
+    </div>
+  </body>
+</html>

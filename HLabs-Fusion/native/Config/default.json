@@ -1,0 +1,29 @@
+{
+  "service": {
+    "host": "127.0.0.1",
+    "port": 17870
+  },
+  "llama": {
+    "host": "127.0.0.1",
+    "port": 18081,
+    "ctx_size": 8192,
+    "gpu_layers": 99,
+    "startup_timeout_sec": 120
+  },
+  "models": {
+    "asr_dir": "Models/qwen3-asr-0.6b-8bit",
+    "deskforge_model": "Models/deskforge-gemma4-e4b/DeskForge-Gemma4-E4B.Q4_K_M.gguf",
+    "deskforge_mmproj": "Models/deskforge-gemma4-e4b/DeskForge-Gemma4-E4B.mmproj-f16.gguf"
+  },
+  "agent": {
+    "max_actions": 8,
+    "max_grounding_retries": 2,
+    "action_settle_ms": 1000,
+    "plan_timeout_sec": 90
+  },
+  "limits": {
+    "max_body_bytes": 16777216,
+    "max_audio_seconds": 45,
+    "max_screenshot_pixels": 4000000
+  }
+}

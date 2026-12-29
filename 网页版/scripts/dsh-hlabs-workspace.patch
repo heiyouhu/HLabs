@@ -1,0 +1,343 @@
+diff --git a/packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx b/packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx
+--- a/packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx
++++ b/packages/client/ui-chat/src/client/chat/ChatNodeSeat.tsx
+@@ -61,11 +61,11 @@
+   }, [actions, processSpec])
+   const processWindowReady = processSpec !== undefined
+     && processPresentation !== undefined
+-    && compactTranscript
+     && processSpec.answerAnchorSeq !== null
+     && processPresentation.turn === processSpec.turn
+     && processPresentation.turnClosed
+-    && !historyIncomplete
++    // Older pages can be missing without making a fully loaded turn partial.
++    && (!historyIncomplete || processPresentation.hasTurnStart)
+   const processMember = routedNode !== undefined
+     && processWindowReady
+     && !TURN_PROCESS_INDEPENDENT_KINDS.has(routedNode.kind)
+@@ -130,6 +130,7 @@
+       data-chat-flow-key={routedNode.key}
+       data-chat-flow-kind={routedNode.kind}
+       data-chat-turn={turn}
++      data-process-summary={routedNode.kind === 'turn-process' && !compactTranscript ? 'detailed' : undefined}
+       data-turn-process-member={processMember || undefined}
+       data-turn-process-hidden={processHidden || undefined}
+       data-turn-process-answer={compactAnswer || undefined}
+diff --git a/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css b/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css
+--- a/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css
++++ b/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.module.css
+@@ -7,12 +7,16 @@
+   height: 33px;
+   padding: 0 0 8px;
+   border: none;
+-  border-bottom: 0.5px solid var(--dsw-alias-border-l2);
++  border-bottom: none;
+   background: none;
+   color: var(--dsw-alias-label-secondary);
+   cursor: pointer;
+   text-align: left;
+ }
++
++.counts { display: none; }
++[data-process-summary="detailed"] .counts, .root[data-open] .counts { display: inline; }
++.root:hover { color: var(--dsw-alias-label-primary); }
+ 
+ .root:not([data-open]) {
+   margin-bottom: 8px;
+diff --git a/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx b/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
+--- a/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
++++ b/packages/client/ui-chat/src/client/chat/TurnProcessNodeView.tsx
+@@ -1,6 +1,7 @@
+ import { memo } from 'react'
+ import { IconChevronDownOutline14 } from '@deepseek-ai/dsh-client-ui-primitives'
+ import type { ChatNodeViewProps } from '../contract/slots.ts'
++import { formatRunDuration } from './message-chrome.ts'
+ import css from './TurnProcessNodeView.module.css'
+ 
+ /** Turn-level process disclosure controller. */
+@@ -10,6 +11,10 @@
+   if (turnProcess === undefined) throw new Error('turn-process node requires Turn process owner state')
+   if (!turnProcess.foldable) return null
+   const open = turnProcess.open
++  const turn = node.location.kind === 'turn' || node.location.kind === 'step' ? node.location.turn : undefined
++  const elapsed = turn?.start && turn.end && turn.end.time - turn.start.time >= 1000
++    ? t('message.ranFor', { duration: formatRunDuration(turn.end.time - turn.start.time, t) })
++    : undefined
+   const labels: string[] = []
+   if (node.data.toolCallCount > 0) {
+     labels.push(t(
+@@ -47,13 +52,16 @@
+       data-turn-process-messages={node.data.messageCount}
+       data-turn-process-tool-calls={node.data.toolCallCount}
+       data-turn-process-subagents={node.data.subagentCount}
++      title={label}
+       aria-expanded={open}
+       onClick={(event) => {
+         event.currentTarget.focus()
+         turnProcess.setOpen(!open)
+       }}
+     >
+-      <span className={css.label}>{label}</span>
++      <span className={css.label}>{elapsed ?? label}
++        {elapsed && labels.length > 0 && <span className={css.counts}> · {label}</span>}
++      </span>
+       <IconChevronDownOutline14 className={css.chevron} />
+     </button>
+   )
+diff --git a/packages/client/ui-chat/src/client/contract/snapshot.ts b/packages/client/ui-chat/src/client/contract/snapshot.ts
+--- a/packages/client/ui-chat/src/client/contract/snapshot.ts
++++ b/packages/client/ui-chat/src/client/contract/snapshot.ts
+@@ -75,6 +75,7 @@
+   readonly turn: number
+   readonly spec: TurnProcessSpec
+   readonly turnClosed: boolean
++  readonly hasTurnStart: boolean
+   readonly hasExternalProcess: boolean
+   readonly compactAnswer: boolean
+ }
+diff --git a/packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts b/packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts
+--- a/packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts
++++ b/packages/client/ui-chat/src/client/conversation-nodes/turn-process-presentation.ts
+@@ -17,6 +17,7 @@
+     && left.spec === right.spec
+     && left.turn === right.turn
+     && left.turnClosed === right.turnClosed
++    && left.hasTurnStart === right.hasTurnStart
+     && left.hasExternalProcess === right.hasExternalProcess
+     && left.compactAnswer === right.compactAnswer)
+ }
+@@ -65,6 +66,7 @@
+     turn,
+     spec,
+     turnClosed: location.turn.status === 'closed',
++    hasTurnStart: location.turn.start !== undefined,
+     hasExternalProcess,
+     compactAnswer,
+   }
+diff --git a/packages/client/ui-chat/src/client/locale.ts b/packages/client/ui-chat/src/client/locale.ts
+--- a/packages/client/ui-chat/src/client/locale.ts
++++ b/packages/client/ui-chat/src/client/locale.ts
+@@ -28,7 +28,7 @@
+   'chat.turnNavigation.jumpLoad': '加载并跳转到第 {turn} 轮',
+   'chat.turnNavigation.turn': '第 {turn} 轮',
+   'settings.transcript.title': '对话显示',
+-  'settings.transcript.description': '控制已完成轮次的过程内容',
++  'settings.transcript.description': '完成后自动折叠过程。标准模式同时显示步骤统计。',
+   'settings.transcript.normal': '标准',
+   'settings.transcript.compact': '紧凑',
+   'fileOpen.title': '无法打开文件',
+@@ -139,7 +139,7 @@
+   'chat.turnNavigation.jumpLoad': 'Load and jump to turn {turn}',
+   'chat.turnNavigation.turn': 'Turn {turn}',
+   'settings.transcript.title': 'Conversation display',
+-  'settings.transcript.description': 'Controls process content in completed turns',
++  'settings.transcript.description': 'Completed steps collapse automatically. Normal mode also shows step counts.',
+   'settings.transcript.normal': 'Normal',
+   'settings.transcript.compact': 'Compact',
+   'fileOpen.title': 'Couldn’t open file',
+diff --git a/packages/client/ui-conversation/src/client/locales.ts b/packages/client/ui-conversation/src/client/locales.ts
+--- a/packages/client/ui-conversation/src/client/locales.ts
++++ b/packages/client/ui-conversation/src/client/locales.ts
+@@ -16,7 +16,7 @@
+   'placeholder.default': '发消息或创建任务, / 调用指令, @ 文件或对话',
+   'placeholder.unavailable': '会话不可用',
+   'placeholder.parentOffline': '父会话已离线，无法继续发送；仍可停止当前运行',
+-  'placeholder.hero': '描述你想要构建的内容, / 调用指令, @ 文件或对话',
++  'placeholder.hero': '随心输入',
+   'placeholder.workspace': '选择一个工作区开始',
+   'placeholder.steerQueue': 'Cmd/Ctrl+Enter 插话发送全部排队消息',
+   'input.commands': '添加文件或调用指令',
+@@ -76,7 +76,9 @@
+   'access.confirm.acknowledge': '我已了解风险，并愿意继续',
+   'access.confirm.cancel': '取消',
+   'access.confirm.enable': '启用完全权限',
+-  'hero.headline': '探索未至之境',
++  'hero.headline': '我们要构建什么？',
++  'hero.beforeProject': '你想让我们在 ',
++  'hero.afterProject': ' 中构建什么？',
+   'hero.preview': '预览版',
+   'hero.chooseWorkspace': '选择工作区',
+   'session.hierarchy': '会话层级',
+@@ -242,7 +244,9 @@
+   'access.confirm.acknowledge': 'I understand the risks and want to continue',
+   'access.confirm.cancel': 'Cancel',
+   'access.confirm.enable': 'Enable Full access',
+-  'hero.headline': 'Into the Unknown',
++  'hero.headline': 'What should we build?',
++  'hero.beforeProject': 'What should we build in ',
++  'hero.afterProject': '?',
+   'hero.preview': 'Preview',
+   'hero.chooseWorkspace': 'Choose workspace',
+   'session.hierarchy': 'Session hierarchy',
+diff --git a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx
+--- a/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/ConversationRoot.tsx
+@@ -345,7 +345,7 @@
+ 
+   const composerBar = (
+     <div className={clsx(css.composerStack, hero && css.composerHero)}>
+-      {hero && <HeroShell t={t} renderSlot={renderSlot} />}
++      {hero && <HeroShell t={t} renderSlot={renderSlot} project={chipTitle} pickProject={() => pickerAnchor.current?.click()} />}
+       {hero && heroWorkspaceRow}
+       {zone !== undefined && renderSlot('conversation.input.dock', zone)}
+       {inputBar}
+diff --git a/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx b/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx
+--- a/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/EmptyHero.tsx
+@@ -62,6 +62,8 @@
+ 
+ /** Hero chrome props. The workspace row rides the InputBar accessory hole, not here. */
+ export interface HeroShellProps {
++  project?: string | undefined
++  pickProject?: () => void
+   /** The owner's locale seat, passed down as a plain prop. */
+   t: HeroTranslate
+   /** Authorized renderer for the hero brand-mark slot. */
+@@ -75,7 +77,7 @@
+  * @param props - see {@link HeroShellProps}.
+  * @returns the centered hero element tree.
+  */
+-export function HeroShell({ t, renderSlot, children }: HeroShellProps) {
++export function HeroShell({ t, renderSlot, children, project, pickProject }: HeroShellProps) {
+   return (
+     <div className={css.root}>
+       <div className={css.stack}>
+@@ -88,7 +90,11 @@
+           </span>
+           <span className={css.titleGroup}>
+             {/* Own element: keeps the headline text addressable apart from the badge. */}
+-            <span>{t('hero.headline')}</span>
++            <span className="project-question">{project ? <>
++              {t('hero.beforeProject')}
++              <button type="button" title={project} onClick={pickProject}>{project}</button>
++              {t('hero.afterProject')}
++            </> : t('hero.headline')}</span>
+             <span className={css.previewBadge}>{t('hero.preview')}</span>
+           </span>
+         </div>
+diff --git a/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx b/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+--- a/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
++++ b/packages/client/ui-conversation/src/client/skeleton/InputBar.tsx
+@@ -329,7 +329,19 @@
+   }
+ 
+   const onToggleCommandMenu = (): void => {
+-    if (keyboard !== undefined) toggleCommandMenu?.(keyboard.caretSpan())
++    if (!keyboard || !toggleCommandMenu) return
++    if (commandMenuOpen) {
++      toggleCommandMenu(keyboard.caretSpan())
++      return
++    }
++    // Returning from a picker restores Lexical's selection on the next frame.
++    // Launch after that change so caret tracking cannot dismiss a fresh menu.
++    const element = editor?.getRootElement()
++    requestAnimationFrame(() => {
++      if (element?.isConnected && element === document.activeElement) {
++        toggleCommandMenu(keyboard.caretSpan())
++      }
++    })
+   }
+ 
+   // The no-session Workspace trigger: the resident editable div acts as the
+diff --git a/packages/client/ui-model-selection/src/client/ModelSelect.tsx b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
+--- a/packages/client/ui-model-selection/src/client/ModelSelect.tsx
++++ b/packages/client/ui-model-selection/src/client/ModelSelect.tsx
+@@ -104,6 +104,12 @@
+         label: effort.name,
+       })),
+     ], [reasoning, t])
++  const activeLevel = effortChoices.findIndex(choice => choice.effort === effectiveEffort)
++  const dragging = useRef(false)
++  const [preview, setPreview] = useState<number | null>(null)
++  const level = preview ?? activeLevel
++  const last = effortChoices.length - 1
++  const hasScale = activeLevel >= 0 && last > 0
+   const busy = state.status === 'selecting'
+ 
+   const reload = (): void => {
+@@ -160,6 +166,8 @@
+   if (!available) return null
+ 
+   const show = (): void => {
++    dragging.current = false
++    setPreview(null)
+     setPane('root')
+     setOpen(true)
+     reload()
+@@ -188,6 +196,7 @@
+       return
+     }
+     if (!open) return
++    if (event.target instanceof HTMLInputElement) return
+     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+       event.preventDefault()
+       moveFocus(event.key === 'ArrowDown' ? 1 : -1)
+@@ -223,9 +232,10 @@
+     void select(selection).then(settleSelection)
+   }
+ 
+-  const chooseEffort = (effort: string | undefined): void => {
++  const chooseEffort = (effort: string | undefined, keepOpen = false): void => {
+     if (state.current === null) return
+     if (effectiveEffort === effort) {
++      if (keepOpen) return
+       close(true)
+       return
+     }
+@@ -235,7 +245,15 @@
+       ...effort === undefined ? {} : { reasoningEffort: effort },
+     }
+     lastActionRef.current = 'select'
+-    void select(selection).then(settleSelection)
++    void select(selection).then(accepted => {
++      if (!accepted || !keepOpen) settleSelection(accepted)
++    })
++  }
++
++  const applyLevel = (index: number): void => {
++    setPreview(null)
++    const choice = effortChoices[index]
++    if (choice && !busy) chooseEffort(choice.effort, true)
+   }
+ 
+   const waiting = state.current === null && state.status === 'loading'
+@@ -291,13 +309,37 @@
+         <div
+           ref={menuRef}
+           id={`${id}-menu`}
+-          className={css.menu}
++          className={clsx(css.menu, pane === 'root' && hasScale && 'code-effort')}
+           style={menuPos ?? MEASURE_STYLE}
+           role="menu"
+           aria-label={t('menu.aria')}
+           aria-busy={state.status === 'loading' || busy}
+         >
+-          {pane === 'root' && (
++          {pane === 'root' && hasScale && (
++            <>
++              <button type="button" ref={itemRef()} className="current-model" onClick={() => setPane('model')}>
++                <span>{modelLabel}</span><IconChevronRightOutline14 />
++              </button>
++              <button type="button" ref={itemRef()} className="effort-detail" onClick={() => setPane('effort')}>
++                {effortChoices[level]?.label}
++              </button>
++              <label className={clsx('depth-scale', level === last && 'at-maximum')}>
++                <input type="range" min={0} max={last} value={level} aria-disabled={busy}
++                  aria-label={t('menu.effort')} aria-valuetext={effortChoices[level]?.label}
++                  onChange={event => {
++                    const next = event.currentTarget.valueAsNumber
++                    if (dragging.current) setPreview(next)
++                    else applyLevel(next)
++                  }}
++                  onPointerDown={event => { dragging.current = true; event.currentTarget.setPointerCapture(event.pointerId) }}
++                  onPointerUp={event => { dragging.current = false; applyLevel(event.currentTarget.valueAsNumber) }}
++                  onPointerCancel={() => { dragging.current = false; setPreview(null) }}
++                />
++                <i aria-hidden="true">{effortChoices.map(choice => <b key={choice.key}/>)}</i>
++              </label>
++            </>
++          )}
++          {pane === 'root' && !hasScale && (
+             <>
+               <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { setPane('model') }}>
+                 <span className={css.cellLabel}>{t('menu.model')}</span>

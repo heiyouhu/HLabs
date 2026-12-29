@@ -1,0 +1,172 @@
+name: release
+on:
+  push:
+    tags:
+      - 'v*'
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        # Web app lives in 网页版/ after the web/desktop split.
+        working-directory: 网页版
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19
+          cache: npm
+          cache-dependency-path: 网页版/package-lock.json
+      - run: npm ci
+      # Full quality gate before anything is published. `test:coverage` runs on
+      # top of it because `verify` alone does NOT enforce the per-file coverage
+      # floors — a release used to skip the one gate that measures them.
+      - run: npm run verify
+      - run: npm run test:coverage
+      - run: npm run build
+      - name: Tag must match package.json
+        # `VERSION` below only ever fed the changelog lookup, so a tag like
+        # v9.9.9 could publish a build whose /api/health still says 2.3.0.
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG" ]; then
+            echo "tag v$VERSION does not match package.json version $PKG" >&2
+            exit 1
+          fi
+      - name: Extract changelog section for this tag
+        id: changelog
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          # Literal prefix match. The previous regex form used \Q...\E (a gawk
+          # extension absent from mawk, which is ubuntu-latest's /usr/bin/awk)
+          # and an unescaped bracket expression, so it matched nothing and every
+          # release silently fell back to the one-line placeholder below.
+          awk -v ver="## [$VERSION]" 'index($0, ver) == 1 {flag=1; next} /^## \[/ && flag {exit} flag' \
+            CHANGELOG.md > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            # Fail instead of shipping a release whose notes are a placeholder:
+            # the empty section means the CHANGELOG was never updated for this
+            # version, which is a release-blocking mistake, not a nicety.
+            echo "No CHANGELOG section for $VERSION — add one before tagging" >&2
+            exit 1
+          fi
+      - name: Unreleased must be empty at tag time
+        # A tag pushed while work is still parked under [Unreleased] ships a
+        # release whose notes silently omit the newest changes. check:docs cannot
+        # see this locally (it has no idea a tag is being pushed), so the gate
+        # belongs here: fold the section into the tagged version first.
+        run: |
+          UNRELEASED="$(awk '/^## \[Unreleased\]/{flag=1;next} /^## \[/{flag=0} flag' \
+            CHANGELOG.md | sed '/^[[:space:]]*$/d')"
+          if [ -n "$UNRELEASED" ]; then
+            echo "[Unreleased] is not empty — fold it into a version section before tagging:" >&2
+            echo "$UNRELEASED" >&2
+            exit 1
+          fi
+      - name: Pack source (excludes vendored harness & dev assets)
+        # The tarball is taken from the repo root so the exclude paths below are
+        # the ones tar actually sees (this job's working-directory is 网页版/).
+        working-directory: .
+        run: |
+          tar --exclude=./网页版/dsh --exclude=./桌面版/.runtime \
+              --exclude=./桌面版/lib --exclude=./桌面版/release --exclude=./桌面版/.cache \
+              --exclude='*/node_modules' --exclude='*/dist' \
+              --exclude=./.git --exclude='*/.hlabs-data' --exclude='*/.dsh-home' \
+              --exclude='*/.claude/worktrees' \
+              -czf "hlabs-${GITHUB_REF_NAME}-src.tar.gz" .
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: 网页版/release-notes.md
+          files: hlabs-*-src.tar.gz
+          generate_release_notes: true
+
+  # The desktop shell had no release path at all: this workflow only packed the web
+  # app's sources, so a tagged release shipped nothing installable. This job builds
+  # the .app and keeps it as a workflow artifact (deliberately NOT attached to the
+  # GitHub Release — publishing a desktop binary is the repository owner's call).
+  #
+  # Signing and notarization are out of scope here: both need a Developer ID
+  # certificate, and that path is `npm run dist:signed` (scripts/dist-signed.mjs).
+  # What this job produces is the default ad-hoc-signed bundle.
+  desktop:
+    runs-on: macos-14
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: 桌面版
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.19
+          cache: npm
+          cache-dependency-path: |
+            桌面版/package-lock.json
+            网页版/package-lock.json
+      # The packaged app serves 网页版/dist, and `stage` refuses a dist/ older than
+      # the sources it was built from.
+      - name: Tag must match 桌面版 package.json
+        # Twin of the web job's check. Without it the shell's version drifted
+        # away from the tag (桌面版 2.5.0 + stale .runtime while tagging v2.6.0)
+        # and smoke:app only failed after the 40-minute build had finished.
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          PKG="$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$PKG" ]; then
+            echo "tag v$VERSION does not match 桌面版/package.json version $PKG" >&2
+            exit 1
+          fi
+      - name: Build the web app
+        working-directory: 网页版
+        run: |
+          npm ci
+          npm run build
+      - run: npm ci
+      - run: npm run verify
+      # The vendored harness is 1.6 GB and gitignored (see 网页版/DSH_PROVENANCE.txt),
+      # so a clean checkout cannot stage it: this artifact boots without the embedded
+      # harness, the same trade-off ci.yml's desktop job already documents.
+      - run: npm run stage -- --skip-dsh --skip-web-build
+      - run: npm run build
+      # Call electron-builder directly: `npm run dist:dir` would re-run plain
+      # `npm run stage` (without --skip-dsh) and fail on the missing vendored dsh.
+      - run: npx electron-builder --mac --arm64 --dir
+      # Boots release/mac-arm64/HLabs.app, probes /api/health, checks the bundled
+      # versions.json against 桌面版/package.json and asserts zero leftovers.
+      - name: Smoke the packaged app
+        run: node scripts/smoke-app.mjs
+      - name: Verify the bundle's code signature
+        # electron-builder signs ad-hoc (mac.identity is null), so the contract is
+        # "a signature exists and is the ad-hoc flavour". Verified with the plain
+        # form locally: --deep --strict fails on Electron Framework.framework
+        # ("code has no resources") and would gate a perfectly shippable build.
+        # A broken signature only surfaces on the user's Mac as "HLabs is
+        # damaged", long after CI went green.
+        run: |
+          APP="release/mac-arm64/HLabs.app"
+          codesign --verify "$APP"
+          codesign -dv --verbose=4 "$APP" 2>&1 | tee codesign-info.txt
+          grep -qi 'adhoc' codesign-info.txt || {
+            echo "expected an ad-hoc signature (mac.identity is null)" >&2
+            exit 1
+          }
+      - name: Pack the .app for upload
+        # ditto, not zip: it preserves the bundle's symlinks, permissions and code
+        # signature, which plain `zip` mangles on a .app.
+        working-directory: .
+        run: |
+          ditto -c -k --sequesterRsrc --keepParent \
+            桌面版/release/mac-arm64/HLabs.app \
+            "hlabs-desktop-${GITHUB_REF_NAME}-macos-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hlabs-desktop-${{ github.ref_name }}-macos-arm64
+          path: hlabs-desktop-*-macos-arm64.zip
+          if-no-files-found: error

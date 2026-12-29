@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>zh_CN</string>
+    <key>CFBundleDisplayName</key>
+    <string>Vela</string>
+    <key>CFBundleExecutable</key>
+    <string>Vela</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>local.henrylin.vela</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Vela</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>CFBundleURLName</key>
+            <string>local.henrylin.vela.url</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>vela</string>
+            </array>
+        </dict>
+    </array>
+    <key>LSApplicationCategoryType</key>
+    <string>public.app-category.productivity</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>14.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>LSMultipleInstancesProhibited</key>
+    <true/>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSPrincipalClass</key>
+    <string>NSApplication</string>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Vela 使用麦克风在本机转写你的语音指令（Qwen3-ASR），原始录音不会离开这台 Mac。</string>
+    <key>NSScreenCaptureUsageDescription</key>
+    <string>Vela 仅在你授权后读取屏幕，由本地 DeskForge 模型理解当前界面。截图不会发送云端，除非你在设置中明确允许。</string>
+    <key>NSInputMonitoringUsageDescription</key>
+    <string>Vela 监听真实鼠标移动以在你接管时立即暂停自动操作，并支持全局紧急中断快捷键。</string>
+    <key>NSAccessibilityUsageDescription</key>
+    <string>Vela 需要辅助功能权限来读取窗口/按钮结构，并在你确认后执行鼠标、键盘和窗口操作。</string>
+    <key>NSAppleEventsUsageDescription</key>
+    <string>Vela 仅用于打开系统设置页面，不通过 AppleScript 自动操作其他应用。</string>
+    <key>NSAppTransportSecurity</key>
+    <dict>
+        <key>NSAllowsLocalNetworking</key>
+        <true/>
+    </dict>
+    <key>NSSupportsAutomaticTermination</key>
+    <false/>
+    <key>NSSupportsSuddenTermination</key>
+    <false/>
+    <key>NSHumanReadableCopyright</key>
+    <string>Vela · Local-first desktop agent · Original interface</string>
+</dict>
+</plist>

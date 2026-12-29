@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'"
+    />
+    <title>HLabs · 任务中心</title>
+    <link rel="stylesheet" href="center.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <svg width="26" height="26" viewBox="0 0 30 30">
+          <rect width="30" height="30" rx="9" fill="#17584f" />
+          <path
+            d="M8 8v14M22 8v14M8 15h14M15 11v8"
+            stroke="white"
+            stroke-linecap="round"
+            stroke-width="2.6"
+          /></svg
+        >HLabs
+      </div>
+      <nav>
+        <button data-page="tasks" class="chosen">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 5h16v14H4zM9 5v14m4-10h4m-4 4h3" /></svg
+          >任务中心<span id="count"></span>
+        </button>
+        <button data-page="projects">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M2 18V6a1 1 0 0 1 1-1h6l3 3h8v3M2 19l3-8h17l-3 8z" /></svg
+          >项目与授权
+        </button>
+        <button data-page="settings">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path
+              d="M4 8h7m4 0h5M4 16h3m4 0h9M15 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0M11 16a2 2 0 1 1-4 0 2 2 0 1 1 4 0"
+            /></svg
+          >模型与设置
+        </button>
+      </nav>
+      <div class="label">工作区</div>
+      <nav>
+        <button data-op="main">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M5 19 19 5M7 5h12v12" /></svg
+          >打开主窗口</button
+        ><button data-op="code">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></svg
+          >进入 Code
+        </button>
+        <button data-op="select">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M7 12h10m-5-5v10" /></svg
+          >圈选屏幕</button
+        ><button data-op="show">
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7m0 5h1m3 0h4" /></svg
+          >显示悬浮窗
+        </button>
+      </nav>
+      <div class="spacer"></div>
+      <div class="system">
+        <strong><i id="dot"></i><span id="native">正在连接助手</span></strong>
+        <div id="micText" role="status"></div>
+        <button id="reconnect" data-op="reconnect" hidden>重新连接 Jarvis</button>
+        <button id="mic" data-op="toggle" hidden disabled>停止聆听</button>
+      </div>
+    </aside>
+    <main>
+      <div id="alert" role="alert" hidden></div>
+      <section id="tasks">
+        <header>
+          <h1>任务中心</h1>
+          <button id="clear">清除已结束记录</button>
+        </header>
+        <form id="composer">
+          <textarea
+            id="input"
+            rows="3"
+            placeholder="描述要交给 Code 的任务…  ⌘ Enter 提交"
+            maxlength="4000"
+          ></textarea>
+          <div class="actions">
+            <select id="project" aria-label="工作区"></select
+            ><button type="button" id="add">＋ 添加项目</button>
+            <div class="spacer"></div>
+            <button type="submit" class="primary" id="submit">开始任务 ↑</button>
+          </div>
+        </form>
+        <div class="help" id="hint">首次发送项目内容前需要授权。语音和屏幕先在本机识别。</div>
+        <div id="list"></div>
+      </section>
+      <section id="projects" hidden>
+        <h1>项目与授权</h1>
+        <p>
+          添加允许访问的本地目录。云端编程权限按项目单独确认，可随时撤销。撤销会停止对应的后台任务。
+        </p>
+        <button class="primary" id="add2">＋ 添加本机目录</button>
+        <div id="roots"></div>
+      </section>
+      <section id="settings" hidden>
+        <h1>模型与设置</h1>
+        <h2>本机助手</h2>
+        <div class="card">
+          <div class="row">Qwen3-ASR · 语音识别<span id="voice"></span></div>
+          <div class="row">DeskForge · 屏幕与桌面操作<span id="vision"></span></div>
+          <p>
+            点击主窗口的 Jarvis 图标开始或停止聆听。语音和视觉模型在本机运行，默认空闲 3
+            分钟后释放。
+          </p>
+          <button data-op="settings">语音、快捷键与系统权限 ↗</button>
+        </div>
+        <h2>编程模型</h2>
+        <div class="card">
+          <p>
+            默认沿用 Code 中选定的模型。也可指定已经配置的供应商与模型 ID。留空两项即可恢复默认。
+          </p>
+          <form id="models">
+            <input id="provider" placeholder="供应商 ID" /><input
+              id="model"
+              placeholder="模型 ID"
+            /><button class="primary">保存</button>
+          </form>
+          <div class="row">
+            <button data-op="code">配置 Code 模型 ↗</button
+            ><button data-op="main">主窗口聊天设置 ↗</button>
+          </div>
+        </div>
+        <h2>紧急控制</h2>
+        <div class="card">
+          <p>按 ⌥⌘. 停止聆听与当前操作。移动鼠标即可接管桌面。</p>
+          <button data-op="stop" class="danger">停止全部助手任务</button>
+        </div>
+      </section>
+    </main>
+    <script src="center.js"></script>
+  </body>
+</html>
