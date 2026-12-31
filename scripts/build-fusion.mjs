@@ -6,17 +6,17 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   readdirSync,
   realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { tmpdir, homedir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { installedApp, installVerified, checkBundle, localIdentity, receipt } from './install-fusion.mjs';
 import { checkServerFresh } from '../桌面版/scripts/check-server-fresh.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,14 +24,13 @@ const web = join(root, '网页版'),
   fusion = join(root, 'HLabs-Fusion'),
   shell = join(fusion, '桌面版'),
   desktop = join(root, '桌面版');
-// Fusion owns the assistant entry points. Shared process, IPC and runtime
+// Fusion owns the task center and desktop navigation. Shared process, IPC and runtime
 // code, package metadata and dependencies come from the main checkout.
 const fusionEntries = ['main.ts', 'preload.ts'];
 const fusionScripts = ['after-pack.cjs', 'make-icon.sh', 'icon-tile.swift'];
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const version = json(join(web, 'package.json')).version;
 assert.match(version, /^\d+\.\d+\.\d+$/);
-const releases = join(homedir(), 'Applications', 'HLabs-Builds');
 for (const dir of [web, desktop]) {
   const lock = json(join(dir, 'package-lock.json'));
   for (const v of [
@@ -65,14 +64,11 @@ function fingerprint() {
     'HLabs-Fusion/桌面版/assets',
     '桌面版/scripts',
     'HLabs-Fusion/桌面版/build',
-    'HLabs-Fusion/native/Sources',
-    'HLabs-Fusion/native/service',
-    'HLabs-Fusion/native/Config',
-    'HLabs-Fusion/native/Support',
   ])
     visit(dir);
   for (const name of [
     'scripts/build-fusion.mjs',
+    'scripts/install-fusion.mjs',
     ...fusionEntries.map((name) => 'HLabs-Fusion/桌面版/electron/' + name),
     ...fusionScripts.map((name) => 'HLabs-Fusion/桌面版/scripts/' + name),
     '网页版/package.json',
@@ -83,15 +79,15 @@ function fingerprint() {
     '桌面版/tsconfig.json',
     '网页版/tsconfig.json',
     'HLabs-Fusion/桌面版/electron-builder.yml',
-    'HLabs-Fusion/native/Package.swift',
   ])
     hash.update(readFileSync(join(root, name)));
   return hash.digest('hex');
 }
 const digest = fingerprint();
-function verify(output, webRoot) {
-  const app = join(output, 'mac-arm64', 'HLabs.app'),
-    resources = join(app, 'Contents', 'Resources');
+function verify(app, webRoot) {
+  checkBundle(app, json(join(app, receipt)).identity);
+  assert.equal(json(join(app, receipt)).sourceSHA256, digest, '应用和当前源码不一致');
+  const resources = join(app, 'Contents', 'Resources');
   const runtime = join(resources, 'runtime');
   const metadata = json(join(runtime, 'versions.json'));
   assert.equal(metadata.hlabsVersion, version);
@@ -108,48 +104,32 @@ function verify(output, webRoot) {
     ).trim(),
     version,
   );
-  assert.ok(existsSync(join(resources, 'assistant/Jarvis.app/Contents/MacOS/Jarvis')));
-  assert.equal(
-    execFileSync(
-      'plutil',
-      [
-        '-extract',
-        'CFBundleShortVersionString',
-        'raw',
-        join(resources, 'assistant/Jarvis.app/Contents/Info.plist'),
-      ],
-      { encoding: 'utf8' },
-    ).trim(),
-    version,
-  );
+  assert.ok(!existsSync(join(resources, 'assistant')), '不应包含旧的本机助手组件');
   assert.ok(existsSync(join(webRoot, 'dist/server.js')));
-  run(root, 'codesign', '--verify', '--deep', '--strict', app);
-  // Supply a temporary shell root so the existing hash checker inspects only this release.
+  // Inspect only this release, even when an older build is installed.
   const check = mkdtempSync(join(tmpdir(), 'hlabs-audit-'));
   try {
-    symlinkSync(output, join(check, 'release'), 'dir');
+    const arch = join(check, 'release/mac-arm64');
+    mkdirSync(arch, { recursive: true });
+    symlinkSync(app, join(arch, 'HLabs.app'), 'dir');
     assert.equal(checkServerFresh({ desktopRoot: check, webRoot }), 0);
   } finally {
     rmSync(check, { recursive: true, force: true });
   }
 }
+const preview = process.argv.includes('--preview');
+const identity = process.env.HLABS_SIGN_IDENTITY?.trim() || '';
+const installedReceipt = join(installedApp, receipt);
+const previous = existsSync(installedReceipt) ? json(installedReceipt) : null;
 if (process.argv[2] === '--check') {
-  let output;
-  if (process.argv[3]) output = resolve(process.argv[3]);
-  else {
-    const { folder } = json(join(releases, version + '.json'));
-    assert.equal(typeof folder, 'string');
-    assert.match(folder, /^\d+\.\d+\.\d+-[a-zA-Z0-9]{6}$/);
-    assert.ok(folder.startsWith(version + '-'));
-    output = join(releases, folder);
-  }
-  assert.equal(
-    json(join(output, 'build.json')).sourceSHA256,
-    digest,
-    '当前源码与指定发布包的来源不同',
-  );
-  verify(output, web);
+  verify(process.argv[3] ? resolve(process.argv[3]) : installedApp, web);
+} else if (!preview && previous?.sourceSHA256 === digest && (!identity || previous.identity === identity)) {
+  checkBundle(installedApp, previous.identity);
+  console.log('代码没有变化，保留当前应用和签名。');
 } else {
+  const signer = previous?.identity || identity || localIdentity();
+  assert.match(signer, /^[a-f0-9]{40}$/i, '缺少 HLabs 本机代码签名证书');
+  if (identity) assert.equal(identity, signer, '禁止在更新过程中更换原签名身份');
   assert.equal(process.platform, 'darwin');
   assert.equal(process.arch, 'arm64');
   const work = mkdtempSync(join(tmpdir(), 'hlabs-package-'));
@@ -174,16 +154,6 @@ if (process.argv[2] === '--check') {
     copy(join(shell, 'electron'), join(d, 'electron'), fusionEntries);
     copy(join(shell, 'scripts'), join(d, 'scripts'), fusionScripts);
     copy(shell, d, ['assets', 'build', 'electron-builder.yml']);
-    copy(join(fusion, 'native'), join(work, 'native'), [
-      'Package.swift',
-      'Sources',
-      'Tests',
-      'Models',
-      'Support',
-      'Config',
-      'service',
-      'scripts',
-    ]);
     for (const [src, dest] of [
       [web, w],
       [desktop, d],
@@ -196,7 +166,6 @@ if (process.argv[2] === '--check') {
       );
       if (files.length) copy(join(desktop, '.cache'), join(d, '.cache'), files);
     }
-    run(d, process.execPath, 'assets/fusion/pack.cjs');
     run(d, 'npm', 'run', 'stage');
     run(d, 'npm', 'run', 'build');
     run(d, 'npm', 'run', 'check:lib-fresh');
@@ -211,37 +180,16 @@ if (process.argv[2] === '--check') {
       '-c.electronDist=' + join(desktop, 'node_modules/electron/dist'),
     );
     assert.equal(fingerprint(), digest, '打包期间源码发生变化');
-    mkdirSync(releases, { recursive: true });
-    const output = mkdtempSync(join(releases, version + '-'));
-    run(
-      d,
-      'ditto',
-      '--norsrc',
-      '--noextattr',
-      join(d, 'release/mac-arm64'),
-      join(output, 'mac-arm64'),
-    );
-    verify(output, w);
-    writeFileSync(
-      join(output, 'build.json'),
-      JSON.stringify(
-        { version, sourceSHA256: digest, builtAt: new Date().toISOString() },
-        null,
-        2,
-      ) + '\n',
-    );
-    if (process.argv.includes('--preview')) {
-      console.log('预览包验证通过，保留当前发布指针', output);
+    const app = join(d, 'release/mac-arm64/HLabs.app');
+    const metadata = { version, sourceSHA256: digest, identity: signer };
+    writeFileSync(join(app, receipt), JSON.stringify(metadata) + '\n');
+    run(d, 'codesign', '--force', '--sign', signer, '--identifier', 'com.hlabs.desktop', '--timestamp=none', app);
+    verify(app, w);
+    if (preview) {
+      console.log('预览验证完成，未安装临时副本。');
     } else {
-      // Only a verified build is eligible for the same-Mac Jarvis shortcut.
-      const pointer = join(releases, version + '.json');
-      const temp = pointer + '.' + process.pid;
-      writeFileSync(temp, JSON.stringify({ folder: output.slice(releases.length + 1) }), {
-        flag: 'wx',
-        mode: 0o600,
-      });
-      renameSync(temp, pointer);
-      console.log('验证通过', output);
+      installVerified(app, signer);
+      console.log('已安装', installedApp);
     }
   } finally {
     rmSync(work, { recursive: true, force: true });

@@ -296,7 +296,7 @@ test('catalogMetaFor includes thinking levels from reasoning_options', () => {
     contextWindow: 1_000_000,
     maxOutputTokens: '1000000',
     maxTokens: 1_000_000,
-    inputTypes: ['text', 'image'],
+    inputTypes: ['text', 'image', 'video'],
     thinking: true,
     thinkingLevels: ['none', 'low', 'medium', 'high'],
     // The pi-ai wire map the harness's per-model levels are written from —
@@ -311,6 +311,11 @@ test('catalogMetaFor includes thinking levels from reasoning_options', () => {
     thinking: false,
     thinkingLevels: ['none'],
   });
+});
+
+test('Chat never invents High for a model with only a reasoning flag', () => {
+  const catalog = { custom: { models: { flag: { reasoning: true } } } };
+  assert.deepEqual(catalogMetaFor(catalog, 'flag').thinkingLevels, ['none']);
 });
 
 test('enrichFromCatalog copies thinking levels without overwriting a hand-set list', () => {

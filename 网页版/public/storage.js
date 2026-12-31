@@ -56,6 +56,7 @@
     'hlabs_agent_remote_token',
     'hlabs_model',
     'hlabs_thinking_chat',
+    'hlabs_chat_efforts',
     'hlabs_thinking_work',
     'hlabs_thinking_code',
     'hlabs_sidebar_collapsed',
@@ -470,7 +471,6 @@
     const changed = local && (!base || at !== base.at);
     let remote = await request(base && !changed ? { since: base.at } : {});
     if (!remote?.enabled) return;
-    if (!window.hlabsDesktop) document.documentElement.classList.add('mac-web');
     if (remote.unchanged) return;
     if (initial) {
       await setSyncMeta('lastServerRev', 0);

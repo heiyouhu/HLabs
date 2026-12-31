@@ -105,39 +105,11 @@ nav span {
   color: var(--sub);
   margin: 27px 12px 9px;
 }
-.system {
-  border-top: 1px solid var(--line);
-  padding: 18px 6px 0;
-}
-.system i {
-  display: inline-block;
-  margin-right: 8px;
-  background: #b6bab8;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-}
-.system .on {
-  background: #18a276;
-  box-shadow: 0 0 0 3px #25ac8420;
-}
-#micText,
 .help,
 p {
   color: var(--sub);
   font-size: 13px;
   line-height: 1.65;
-}
-#micText {
-  margin: 9px 0;
-}
-.system button {
-  width: 100%;
-  background: var(--bg);
-  border: 1px solid var(--line);
-}
-.spacer {
-  flex: 1;
 }
 main {
   flex: 1;

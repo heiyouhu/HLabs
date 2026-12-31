@@ -173,27 +173,24 @@ function catalogFallbackEfforts(
  * catalog maps to the composer's `none`, not pi-ai's `off`.
  */
 export function thinkingLevelsForEntry(
-  catalog: Record<string, Record<string, unknown>>,
-  entry: Record<string, unknown> | undefined,
-  modelId: string
+  entry: Record<string, unknown> | undefined
 ): { thinking: boolean; thinkingLevels: string[] } | undefined {
   if (!entry) return undefined;
   if (entry.reasoning === false) return { thinking: false, thinkingLevels: ['none'] };
   if (entry.reasoning !== true) return undefined;
-  const efforts = reasoningEffortsForEntry(catalog, entry, modelId);
+  // Chat advertises explicit effort values only. Harness keeps its own fallback.
+  const efforts = catalogReasoningEfforts(entry);
   const levels = ['none'];
   if (efforts) {
     for (const level of EFFORT_ORDER) {
       if (level !== 'off' && level in efforts) levels.push(level);
     }
   }
-  if (levels.length === 1) levels.push('high');
   return { thinking: true, thinkingLevels: levels };
 }
 
 /**
- * pi-ai 线格式档位表(effort → wire spelling)for one catalog entry — the map
- * {@link thinkingLevelsForEntry} spells into chat levels, exported for a
+ * pi-ai 线格式档位表(effort → wire spelling)for one catalog entry, exported for a
  * surface that WRITES settings instead of rendering them (model-meta → the
  * Code-mode 设置页模型行). Same resolution as `applyCatalogMeta`: the entry's
  * own efforts first, the cross-provider fallback for a reasoning model that

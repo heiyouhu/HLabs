@@ -1202,8 +1202,13 @@ export class DshService {
   }
 }
 
-// HLabs runs Code without Agent Teams, including on installations with a legacy opt-in.
-export const dshService = new DshService({ agentTeam: false });
+// Load the native picker for local Code sessions. The Harness session owns
+// the actual opt-in. Remote deployments retain their previous disabled state.
+export const dshService = new DshService({
+  agentTeam:
+    ['127.0.0.1', 'localhost', '::1'].includes(config.host) &&
+    process.env.HLABS_ALLOW_REMOTE !== '1',
+});
 
 /** Boot the embedded harness on demand, or eagerly for remote deployments. */
 export function startDshServer(): void {

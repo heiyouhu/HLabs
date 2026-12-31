@@ -1,6 +1,6 @@
 # HLabs — Local AI Chat Application
 
-Current release: **V3.0.0**. A ChatGPT-style local web app that talks to any
+Current release: **V3.2.0**. A ChatGPT-style local web app that talks to any
 OpenAI-compatible provider you configure in the browser, with optional web
 search (Bing or Tavily), image analysis, browser-local memory, and a permission-gated
 **Code** mode (embedded DeepSeek Harness overlay).
@@ -9,8 +9,8 @@ search (Bing or Tavily), image analysis, browser-local memory, and a permission-
 
 - 💬 **Chat** — Streaming conversation against user-configured custom providers
 - **Branches** — Start a separate conversation from a message without changing the original.
-- 🧠 **Deep Thinking** — Reasoning depth follows the model's catalog levels when known (otherwise off / high / max)
-- 🖼️ **Image Analysis** — Uploaded images are described by a vision model, then injected as context
+- 🧠 **Deep Thinking** — Choose supported levels per model in Settings. Chat only offers declared levels and remembers each model’s last selection on this device.
+- 🖼️ **Images and video** — Enable inputs per model. Video requires a provider that accepts inline `video_url` content parts. Attach one MP4 or WebM per turn, up to 10 MB.
 - 📄 **PDF / DOCX attachments** — Drop a PDF (or DOCX) into the composer and its text is
   extracted in the browser (vendored pdf.js, CJK-aware) and attached to the message
   for the model to read, alongside plain text/code files (per-attachment 60k chars / 120k
@@ -50,6 +50,12 @@ search (Bing or Tavily), image analysis, browser-local memory, and a permission-
   fetched (or a model is missing from it), 添加模型 opens a form where 智能配置 fills
   the context window / output cap / input types from the public catalog as soon as you
   type a model ID; turn it off to fill everything by hand
+- 📚 **Knowledge base (知识库, Chat)** — The sidebar 「知识库」 entry opens a native-style
+  manager. Choose a local folder in the built-in folder dialog and Chat opens a normal
+  conversation bound to it. Each question retrieves relevant excerpts from that folder's
+  text documents through Chat's existing `retrieved` pipeline, using the same model,
+  provider settings and conversation UI. Files are read on demand (never uploaded or
+  copied); hidden/vendor folders, binaries and symlinks are skipped.
 - 💻 **Code** — Top-level mode that loads the embedded DeepSeek Harness Web GUI into a
   full-screen sandboxed overlay, with a loading/error card and a retry control; the harness
   child process and its lifecycle are managed by HLabs (see [Code Mode](#code-mode-deepseek-harness))
@@ -266,6 +272,7 @@ HLabs/
 │   │   ├── dsh.ts            #   embedded DeepSeek Harness child-process manager
 │   │   ├── dsh-overlay.ts    #   Code-mode overlay: team rows + module links
 │   │   ├── code-usage.ts     #   Code-mode usage: projection cache → per-model cost
+│   │   ├── knowledge-base.ts #   Chat KB: folder browsing, text indexing, BM25 retrieval
 │   │   ├── prompts.ts        #   system prompt + tones
 │   │   ├── vision.ts / title.ts / memory.ts
 │   ├── providers/            # Upstream API access
@@ -280,6 +287,7 @@ HLabs/
 │   ├── dsh-frame.js / dsh-frame.css  # Code mode: DeepSeek Harness overlay
 │   ├── harness-team-control.js  # Code mode: team switch (injected into harness)
 │   ├── harness-usage-panel.js / .css  # Code mode: usage & cost settings section
+│   ├── chat-kb.js / chat-kb.css  # Chat: KB manager, folder chooser, bound-conversation strip
 │   ├── storage.js            # IndexedDB repository
 │   ├── js/                   # Shared modules (i18n / utils / kb retrieval primitives)
 │   ├── styles.css / theme.css / mode-transition.css

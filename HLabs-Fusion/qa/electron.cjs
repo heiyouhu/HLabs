@@ -95,9 +95,9 @@ const appPath = process.argv[3] || require("../../scripts/open.mjs").executableP
         const store = window.HLabsStorage;
         const root = document.getElementById("project-select").value;
         const groups = [
-          ["HLabs", ["融合桌面助手与任务中心", "检查代码改动和测试结果"]],
+          ["HLabs", ["管理编程任务", "检查代码改动和测试结果"]],
           ["界面设计", ["优化 Mac 侧边栏", "知识库布局"]],
-          ["本地模型", ["运行语音识别", "分析屏幕报错"]],
+          ["设置", ["配置编程模型", "查看资源占用"]],
           ["", ["整理本周进展", "编写项目说明", "比较两种实现方案"]],
         ];
         for (const [index, [name, titles]] of groups.entries()) {
@@ -186,30 +186,24 @@ const appPath = process.argv[3] || require("../../scripts/open.mjs").executableP
       const entry=Menu.getApplicationMenu().items.flatMap(item=>item.submenu?.items||[]).find(item=>item.label==="任务中心")
       entry.click()
     })
-    assert.equal(await main.locator('#jarvis:visible').count(),1)
     await openTasks()
     const panel = await until(() =>
       app.windows().find((p) => p.url().includes("center.html")),
     );
-    await panel.waitForSelector("#native");
+    await panel.waitForSelector("#input");
     await panel.waitForTimeout(5000);
     console.log(
       "center",
       (await panel.locator("body").innerText()).slice(0, 250),
     );
-    const status = await panel.evaluate(
-      async () => (await window.assistant.act("snapshot")).state.status,
-    );
-    console.log(status);
     await panel.screenshot({ path: path.join(__dirname, "center.png") });
-    assert(status.native);
     if (pack)
       await until(async () => {
         const r = await fetch(main.url() + "harness/", { redirect: "manual" });
         console.log("Harness", r.status);
         return r.status === 303;
       }, 85);
-    await panel.evaluate(() => window.assistant.act("clear"));
+    await panel.evaluate(() => window.taskCenter.act("clear"));
     await main.close();
     await app.evaluate(({ dialog }) => {
       dialog.showOpenDialog = async () => ({
@@ -231,7 +225,7 @@ const appPath = process.argv[3] || require("../../scripts/open.mjs").executableP
       const step = async (text, expected = "已完成", decision) => {
         const tasks = async () =>
           await panel.evaluate(
-            async () => (await window.assistant.act("snapshot")).state.tasks,
+            async () => (await window.taskCenter.act("snapshot")).state.tasks,
           );
         const old = (await tasks())[0]?.id;
         await panel.locator("#input").fill(text);
@@ -338,9 +332,9 @@ const appPath = process.argv[3] || require("../../scripts/open.mjs").executableP
       const again = app
         .windows()
         .find((p) => p !== main && /^http/.test(p.url()));
-      await again.locator("#jarvis").waitFor({timeout:8000}); await openTasks()
+      await again.locator("#nav-toggle").waitFor({timeout:8000}); await openTasks()
       const tasks = await panel.evaluate(
-        async () => (await window.assistant.act("snapshot")).state.tasks,
+        async () => (await window.taskCenter.act("snapshot")).state.tasks,
       );
       assert.equal(tasks.length, 5);
       assert.equal(tasks[0].state, "已完成");

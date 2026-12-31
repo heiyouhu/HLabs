@@ -37,7 +37,7 @@ export interface ProviderModelInfo {
   /** Free-text window for the settings field ("128K" or "200000"). */
   contextLength?: string;
   maxOutputTokens?: string;
-  /** ['text'] or ['text', 'image']. */
+  /** Text with optional image and video input. */
   inputTypes?: string[];
   /**
    * Composer depths from the public catalog (`none` plus the model's effort
@@ -127,9 +127,8 @@ function modalityList(entry: Record<string, unknown>): string[] | undefined {
       node = node && typeof node === 'object' ? (node as Record<string, unknown>)[key] : undefined;
     }
     if (!Array.isArray(node)) continue;
-    const filtered = node.filter((m): m is string => m === 'text' || m === 'image');
-    if (filtered.length === 0) continue;
-    return filtered.includes('image') ? ['text', 'image'] : ['text'];
+    if (!node.some((v) => v === 'text' || v === 'image' || v === 'video')) continue;
+    return ['text', ...['image', 'video'].filter((type) => node.includes(type))];
   }
   return undefined;
 }
@@ -243,17 +242,9 @@ export function catalogMetaFor(
     meta.maxOutputTokens = String(output);
     meta.maxTokens = output;
   }
-  const modalities = entry.modalities;
-  if (modalities && typeof modalities === 'object') {
-    const input = (modalities as Record<string, unknown>).input;
-    if (Array.isArray(input)) {
-      const filtered = input.filter((m): m is string => m === 'text' || m === 'image');
-      if (filtered.length > 0) {
-        meta.inputTypes = filtered.includes('image') ? ['text', 'image'] : ['text'];
-      }
-    }
-  }
-  const thinking = thinkingLevelsForEntry(catalog, entry, id);
+  const inputTypes = modalityList(entry);
+  if (inputTypes) meta.inputTypes = inputTypes;
+  const thinking = thinkingLevelsForEntry(entry);
   if (thinking) {
     meta.thinking = thinking.thinking;
     meta.thinkingLevels = thinking.thinkingLevels;
@@ -285,19 +276,11 @@ export function enrichFromCatalog(
       if (output !== undefined) model.maxOutputTokens = String(output);
     }
     if (model.inputTypes === undefined) {
-      const modalities = entry.modalities;
-      if (modalities && typeof modalities === 'object') {
-        const input = (modalities as Record<string, unknown>).input;
-        if (Array.isArray(input)) {
-          const filtered = input.filter((m): m is string => m === 'text' || m === 'image');
-          if (filtered.length > 0) {
-            model.inputTypes = filtered.includes('image') ? ['text', 'image'] : ['text'];
-          }
-        }
-      }
+      const inputTypes = modalityList(entry);
+      if (inputTypes) model.inputTypes = inputTypes;
     }
     if (model.thinkingLevels === undefined || model.thinking === undefined) {
-      const thinking = thinkingLevelsForEntry(catalog, entry, model.id);
+      const thinking = thinkingLevelsForEntry(entry);
       if (thinking) {
         if (model.thinkingLevels === undefined) model.thinkingLevels = thinking.thinkingLevels;
         if (model.thinking === undefined) model.thinking = thinking.thinking;

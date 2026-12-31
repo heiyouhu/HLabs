@@ -1,7 +1,7 @@
 # HLabs 桌面版（Electron + TypeScript）
 
 本目录维护共用的 Electron 外壳、服务管理和构建工具。默认启动聊天服务，首次使用 Code 时启动 Harness。
-包含 Jarvis 的 HLabs 3.0 请通过[根目录构建入口](../README.md)生成。本目录也可单独构建不带助手的桌面端。
+包含 Code 任务中心的 HLabs 3.2 请通过[根目录构建入口](../README.md)生成。本目录也可单独构建基础桌面端。
 
 ## 前置条件（仅从源码构建时需要）
 

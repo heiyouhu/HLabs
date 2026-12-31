@@ -13,10 +13,6 @@ files:
   # produced by tsc and would otherwise ship lib/*.js.map inside the release.
   - '!**/*.map'
 extraResources:
-  - from: .assistant
-    to: assistant
-    filter:
-      - '**/*'
   - from: .runtime
     to: runtime
     filter:
@@ -38,8 +34,7 @@ extraResources:
       - '!**/*.map'
 mac:
   extendInfo:
-    NSMicrophoneUsageDescription: HLabs 使用本地语音识别接收指令，可随时停止。
-    NSScreenCaptureUsageDescription: HLabs 在本机识别选择的屏幕区域。
+    NSMicrophoneUsageDescription: "在 Code 中点击语音输入时，HLabs 使用麦克风将语音转为文字。"
   category: public.app-category.productivity
   icon: build/icon.icns
   # Two signing paths, both real:

@@ -7,6 +7,6 @@ upstream_date: 2026-12-26T23:42:48+08:00
 npm_package: @deepseek-ai/dsh@0.4.0-rc.1
 node_runtime: node-v24.24.0-darwin-arm64
 vendored_at: 2026-12-28T16:08:40Z
-hlabs_patches: scripts/adapt-harness.mjs, HLabs-Fusion/桌面版/assets/fusion/stage.cjs
+hlabs_patches: scripts/adapt-harness.mjs, HLabs-Fusion/桌面版/assets/fusion/stage.cjs, HLabs-Fusion/桌面版/assets/fusion/team-stage.cjs
 # Install the exact npm package into a clean staging folder with Node 24.
 # Run node scripts/adapt-harness.mjs <staging folder> <Node 24 binary> before replacing dsh/.

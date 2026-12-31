@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, nativeTheme, screen, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  nativeTheme,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+} from 'electron';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileLogger } from './logger';
@@ -13,6 +22,7 @@ import {
 } from './window-state';
 import { registerIpc } from './ipc';
 import {
+  allowsCodeMicrophone,
   classifyNavigation,
   externalHttpUrl,
   isPermissionAllowed,
@@ -60,7 +70,7 @@ function shutdown(code: number): Promise<void> {
   shutdownPromise = (async () => {
     try {
       mainLogger?.info('正在退出：清理本地服务与 Harness');
-      await fusion?.close().catch(() => mainLogger?.warn('助手退出异常'));
+      await fusion?.close().catch(() => mainLogger?.warn('任务中心退出异常'));
       await manager?.stop();
       mainLogger?.info('清理完成');
     } catch (err) {
@@ -84,14 +94,44 @@ function hardenSession(): void {
     !mainWindow.isDestroyed() &&
     contents === mainWindow.webContents;
 
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+  const canUseMic = (
+    contents: Electron.WebContents | null,
+    details: Electron.PermissionRequest | Electron.PermissionCheckHandlerHandlerDetails,
+    kinds: string[],
+    origin?: string
+  ) =>
+    isTrustedContents(contents) &&
+    manager !== null &&
+    contents !== null &&
+    allowsCodeMicrophone(contents.getURL(), manager.baseUrl(), details, kinds, origin);
+
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (permission === 'media') {
+      const kinds = ('mediaTypes' in details && details.mediaTypes) || [];
+      if (!canUseMic(contents, details, kinds)) return callback(false);
+      if (process.platform !== 'darwin') return callback(true);
+      const status = systemPreferences.getMediaAccessStatus('microphone');
+      if (status !== 'not-determined') return callback(status === 'granted');
+      void systemPreferences.askForMediaAccess('microphone').then(
+        (allowed) => callback(allowed && canUseMic(contents, details, kinds)),
+        () => callback(false)
+      );
+      return;
+    }
     callback(
       isTrustedContents(contents) &&
         manager !== null &&
         isPermissionAllowed(permission, contents?.getURL() ?? '', manager.baseUrl())
     );
   });
-  session.defaultSession.setPermissionCheckHandler((contents, permission) => {
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) => {
+    if (permission === 'media') {
+      return (
+        canUseMic(contents, details, [details.mediaType ?? 'unknown'], origin) &&
+        (process.platform !== 'darwin' ||
+          systemPreferences.getMediaAccessStatus('microphone') === 'granted')
+      );
+    }
     return (
       isTrustedContents(contents) &&
       manager !== null &&
@@ -151,7 +191,9 @@ function ensureDefaultWorkspace(): string {
  */
 function readConfigPort(file: string): number | undefined {
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf-8')) as { serverPort?: unknown };
+    const parsed = JSON.parse(readFileSync(file, 'utf-8')) as {
+      serverPort?: unknown;
+    };
     const port = Number(parsed.serverPort);
     return Number.isInteger(port) && port > 0 && port <= 65_535 ? port : undefined;
   } catch {
@@ -303,6 +345,9 @@ function createMainWindow(): void {
     mainLogger?.info(`主窗口可显示（进程启动后 ${Math.round(process.uptime() * 1000)} ms）`);
     closeSplash();
     win.show();
+    mainLogger?.info(
+      `图形加速 hardware=${app.isHardwareAccelerationEnabled()} compositing=${app.getGPUFeatureStatus().gpu_compositing}`,
+    );
   });
   win.on('closed', () => {
     if (reloadTimer) clearTimeout(reloadTimer);
@@ -446,7 +491,7 @@ async function bootstrap(): Promise<void> {
     resourcesPath: process.resourcesPath,
     desktopRoot: DESKTOP_ROOT,
   });
-  // Development must use the same project guard as the packaged assistant.
+  // Development must use the same project guard as the packaged task center.
   if (!app.isPackaged) {
     paths.dshBin = path.join(paths.runtimeRoot, 'dsh', 'apps', 'cli', 'lib', 'bin.js');
   }
@@ -494,6 +539,11 @@ async function bootstrap(): Promise<void> {
     isShuttingDown: () => shuttingDown,
   });
   hardenSession();
+  if (process.platform === 'darwin') {
+    mainLogger?.info(
+      `Code 麦克风系统授权状态 ${systemPreferences.getMediaAccessStatus('microphone')}`
+    );
+  }
   app.setAboutPanelOptions({
     applicationName: 'HLabs',
     applicationVersion: app.getVersion(),
@@ -501,14 +551,13 @@ async function bootstrap(): Promise<void> {
     copyright: 'MIT License',
   });
 
-  const voiceOnly = process.argv.includes('--jarvis-listen');
-  if (!voiceOnly) createSplash();
+  createSplash();
   const started = await startServerWithRetry();
   if (!started || shuttingDown) {
     if (!shuttingDown) void shutdown(1);
     return;
   }
-  if (!voiceOnly) createMainWindow();
+  createMainWindow();
 
   buildAppMenu({
     isDev: !app.isPackaged,
@@ -529,7 +578,7 @@ async function bootstrap(): Promise<void> {
     openData: () => void shell.openPath(dataDir),
   });
 
-  // Chat and Code stay usable even if the optional assistant or its local state cannot load.
+  // Chat and Code stay usable even if the task center or its local state cannot load.
   try {
     const install = await import(path.join(DESKTOP_ROOT, 'assets/fusion/host.cjs'));
     fusion = install.default({
@@ -538,14 +587,13 @@ async function bootstrap(): Promise<void> {
       main: createMainWindow,
       base: () => manager!.baseUrl(),
       window: () => mainWindow,
-      resources: app.isPackaged ? process.resourcesPath : DESKTOP_ROOT,
     });
   } catch (error) {
     mainLogger.warn(
-      'Jarvis 初始化失败，聊天仍可使用：' + (error instanceof Error ? error.message : String(error))
+      '任务中心初始化失败，聊天仍可使用：' +
+        (error instanceof Error ? error.message : String(error))
     );
-    if (voiceOnly) createMainWindow();
-    dialog.showErrorBox('Jarvis 暂不可用', '请检查本机助手组件与任务数据。聊天和 Code 仍可使用。');
+    dialog.showErrorBox('任务中心暂不可用', '请检查任务数据。聊天和 Code 仍可使用。');
   }
   mainLogger.info('桌面外壳就绪');
 }
@@ -554,8 +602,7 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, argv) => {
-    if (argv.includes('--jarvis-listen')) return;
+  app.on('second-instance', () => {
     if (shuttingDown) return;
     if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
@@ -570,7 +617,7 @@ if (!gotLock) {
     if (!mainWindow && manager?.getStatus().state === 'ready') createMainWindow();
   });
 
-  // Keep the desktop agent alive when the user closes the workbench.
+  // Keep active Code tasks running when the user closes the workbench.
   app.on('window-all-closed', () => {
     if (!fusion) void shutdown(0);
   });

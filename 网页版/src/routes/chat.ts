@@ -89,6 +89,29 @@ const handleChat = wrapAsync(async (req, res) => {
     return;
   }
 
+  // Accept one bounded inline clip. Never forward a client-supplied remote URL.
+  const video = body.video;
+  if (video !== undefined) {
+    if (
+      !video ||
+      !['video/mp4', 'video/webm'].includes(video.mimeType) ||
+      typeof video.data !== 'string' ||
+      !video.data ||
+      video.data.length % 4 !== 0
+    ) {
+      res.status(400).json({ error: 'invalid video payload' });
+      return;
+    }
+    if (Buffer.byteLength(video.data, 'base64') > 10 * 1024 * 1024) {
+      res.status(413).json({ error: 'video exceeds 10 MB' });
+      return;
+    }
+    if (!/^[a-zA-Z0-9+/]+={0,2}$/.test(video.data)) {
+      res.status(400).json({ error: 'invalid video data' });
+      return;
+    }
+  }
+
   const images: ImageInput[] = [];
   if (Array.isArray(body.images)) {
     for (const img of body.images) {
@@ -125,6 +148,7 @@ const handleChat = wrapAsync(async (req, res) => {
     await runChatPipeline({
       messages: body.messages,
       images,
+      video,
       thinkingDepth: body.thinkingDepth,
       model: body.model,
       personalization: body.personalization,

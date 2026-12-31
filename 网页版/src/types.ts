@@ -1,6 +1,8 @@
 /** Multimodal content parts (OpenAI-compatible vision messages). */
 export type ContentPart =
-  { type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } };
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } }
+  | { type: 'video_url'; video_url: { url: string } };
 
 export type MessageContent = string | ContentPart[];
 
@@ -35,6 +37,11 @@ export interface ChatMessage {
   tool_call_id?: string;
   name?: string;
   reasoning?: string;
+}
+
+export interface VideoInput {
+  data: string;
+  mimeType: 'video/mp4' | 'video/webm';
 }
 
 export interface ImageInput {
@@ -102,6 +109,7 @@ export interface ResearchClarification {
 export interface ChatRequest extends ProviderOverride {
   messages: ChatMessage[];
   images?: (string | ImageInput)[];
+  video?: VideoInput;
   thinkingDepth?: ThinkingDepth;
   model?: string;
   personalization?: PersonalizationInput;

@@ -42,7 +42,9 @@ test('collapsed desktop sidebar buttons sit outside the titlebar drag strip', as
   await page.addInitScript(() => {
     try {
       localStorage.setItem('hlabs_sidebar_collapsed', '1');
-    } catch {}
+    } catch {
+      // The initial blank page may not have storage access.
+    }
     document.addEventListener('DOMContentLoaded', () =>
       document.documentElement.classList.add('hlabs-mac')
     );
@@ -153,4 +155,23 @@ test('highest effort, finished answer and reopened history', async ({ page }) =>
         .click();
     }
   }
+});
+
+test('Chat only exposes each model’s own effort and input capabilities', async ({ page }) => {
+  await seedModel(page, true);
+  const open = () => page.locator('#model-control-btn').click();
+  const pick = async (id: string) => {
+    await page.locator('[data-section="model"]').click();
+    await page.locator(`#mode-control-menu [data-model="${id}"]`).click();
+  };
+  await open();
+  const slider = page.locator('.depth-scale input');
+  await expect(slider).toHaveValue('0');
+  await slider.press('End');
+  await pick('text-only');
+  await open();
+  await expect(slider).toHaveCount(0);
+  await expect(page.locator('#file-input')).not.toHaveAttribute('accept', /image|video/);
+  await pick('e2e-model');
+  await expect(page.locator('#depth-caption')).toHaveText('Max');
 });

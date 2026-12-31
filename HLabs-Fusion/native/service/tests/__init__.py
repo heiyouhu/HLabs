@@ -1,1 +1,0 @@
-"""Vela gateway tests."""

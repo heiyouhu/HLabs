@@ -5,6 +5,7 @@ import { createChatRouter } from './routes/chat.js';
 import { healthRouter } from './routes/health.js';
 import { providersRouter } from './routes/providers.js';
 import { embeddingsRouter } from './routes/embeddings.js';
+import { knowledgeBaseRouter } from './routes/knowledge-base.js';
 import { pricingRouter } from './routes/pricing.js';
 import { memoryRouter } from './routes/memory.js';
 import { titleRouter } from './routes/title.js';
@@ -335,7 +336,7 @@ export function createApp(options: { syncStore?: SyncStore; publicDir?: string }
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader(
       'Content-Security-Policy',
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
     );
     next();
   });
@@ -356,6 +357,7 @@ export function createApp(options: { syncStore?: SyncStore; publicDir?: string }
     healthRouter,
     providersRouter,
     embeddingsRouter,
+    knowledgeBaseRouter,
     pricingRouter,
     memoryRouter,
     titleRouter,

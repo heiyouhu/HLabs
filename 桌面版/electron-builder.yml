@@ -33,6 +33,8 @@ extraResources:
       # `server/dist` only.
       - '!**/*.map'
 mac:
+  extendInfo:
+    NSMicrophoneUsageDescription: '在 Code 中点击语音输入时，HLabs 使用麦克风将语音转为文字。'
   category: public.app-category.productivity
   icon: build/icon.icns
   # Two signing paths, both real:

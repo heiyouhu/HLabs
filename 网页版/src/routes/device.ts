@@ -11,10 +11,7 @@ import {
   statSync,
 } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { execFile } from 'node:child_process';
 import path from 'node:path';
-import { homedir } from 'node:os';
-import { fileURLToPath } from 'node:url';
 import { config, localMacHome } from '../config.js';
 import { isLoopbackRequest } from '../utils/net.js';
 
@@ -149,51 +146,4 @@ deviceRouter.post('/api/sync/device', (req, res) => {
   } catch {
     res.status(409).json({ error: '模型设置未能同步，请检查服务地址与密钥或稍后重试' });
   }
-});
-function currentJarvisBundle() {
-  const builds = path.join(homedir(), 'Applications', 'HLabs-Builds');
-  if (!/^\d+\.\d+\.\d+$/.test(config.version)) return [];
-  try {
-    const { folder } = JSON.parse(
-      readFileSync(path.join(builds, config.version + '.json'), 'utf8')
-    );
-    if (
-      typeof folder === 'string' &&
-      folder.startsWith(config.version + '-') &&
-      /^\d+\.\d+\.\d+-[a-zA-Z0-9]{6}$/.test(folder)
-    )
-      return [path.join(builds, folder, 'mac-arm64', 'HLabs.app')];
-  } catch {
-    /* An ordinary web install may have no local build. */
-  }
-  return [];
-}
-
-deviceRouter.post('/api/sync/jarvis', (req, res) => {
-  if (!sameMac(req) || config.dataHome !== localMacHome) {
-    res.sendStatus(403);
-    return;
-  }
-  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
-  const app = [
-    ...currentJarvisBundle(),
-    path.resolve(root, '桌面版/release/mac-arm64/HLabs.app'),
-    path.resolve(root, 'HLabs-Fusion/桌面版/release/mac-arm64/HLabs.app'),
-    path.resolve(root, '../../..'),
-    '/Applications/HLabs.app',
-  ].find((p) =>
-    existsSync(path.join(p, 'Contents/Resources/assistant/Jarvis.app/Contents/MacOS/Jarvis'))
-  );
-  if (!app) {
-    res.sendStatus(404);
-    return;
-  }
-  execFile(
-    '/usr/bin/open',
-    ['-g', '-n', app, '--args', '--jarvis-listen'],
-    { timeout: 5000 },
-    (error) => {
-      res.sendStatus(error ? 503 : 202);
-    }
-  );
 });

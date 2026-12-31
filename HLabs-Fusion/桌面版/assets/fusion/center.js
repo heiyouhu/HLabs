@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id),
-  a = window.assistant;
+  a = window.taskCenter;
 function node(tag, text, cls) {
   let el = document.createElement(tag);
   if (text) el.textContent = text;
@@ -79,7 +79,7 @@ function draft(d) {
   page('tasks');
   if ($('input').value.trim() && $('input').value !== d.text) {
     queued = d;
-    error('保留了你的草稿。请先提交或清空，再点击这里载入助手任务。');
+    error('保留了你的草稿。请先提交或清空，再点击这里载入历史任务。');
     $('alert').onclick = () => {
       if (queued && !$('input').value.trim()) draft(queued);
     };
@@ -92,31 +92,7 @@ function draft(d) {
   $('hint').textContent = d.reason;
   $('input').focus();
 }
-const label = {
-  ready: '就绪',
-  starting: '启动中',
-  loading: '加载中',
-  error: '异常',
-  sleeping: '待机',
-  offline: '离线',
-  unavailable: '不可用',
-};
-function update({ tasks, projects, status, model }) {
-  $('native').textContent = status.failure || (status.native ? '本机助手在线' : '正在连接助手');
-  $('dot').className = status.native && !status.failure ? 'on' : '';
-  $('micText').textContent = status.mic
-    ? '麦克风开启 · 直接对话'
-    : status.warming
-      ? '正在准备语音 · 麦克风未开启'
-      : '麦克风已关闭';
-  $('mic').textContent = status.warming ? '取消唤醒' : '停止聆听';
-  $('mic').hidden = !status.mic && !status.warming;
-  $('mic').disabled = !status.native || $('mic').hidden;
-  $('reconnect').hidden = !status.failure || status.mic || status.warming;
-  for (const op of ['show', 'select', 'settings']) {
-    document.querySelector('[data-op="' + op + '"]').disabled = !status.native;
-  }
-  for (const key of ['voice', 'vision']) $(key).textContent = label[status[key]] || status[key];
+function update({ tasks, projects, model }) {
   if (!initialized) {
     $('model').value = model?.model || '';
     $('provider').value = model?.provider || '';
@@ -154,7 +130,7 @@ function update({ tasks, projects, status, model }) {
     el.append(
       node('span', '⌗'),
       node('b', '从一个报错开始'),
-      node('p', '按 ⌃⌥R 圈选屏幕，再说“帮我修好它”。也可以在上方选择项目并输入任务。')
+      node('p', '在上方选择项目并输入编程任务。')
     );
     $('list').append(el);
   }
@@ -205,10 +181,9 @@ function update({ tasks, projects, status, model }) {
     $('list').append(card);
   }
 }
-a.connect(update, draft);
+a.connect(update);
 act('snapshot').then((data) => {
   if (data) {
     update(data.state);
-    draft(data.draft);
   }
 });

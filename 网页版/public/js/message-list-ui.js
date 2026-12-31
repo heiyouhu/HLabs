@@ -124,6 +124,7 @@
       duration: msg.durationMs || 0,
       rounds: msg.researchRounds || 0,
       images: msg.images || null,
+      video: msg.video?.name || null,
       attachments: msg.attachments || null,
       kb: msg.kbRefs || null,
       kbTrimmed: msg.kbTrimmed || null,
@@ -404,6 +405,19 @@
       const inner = document.createElement('div');
       inner.className = 'message-content';
 
+      if (msg.video) {
+        const video = document.createElement('video');
+        video.className = 'msg-video-preview';
+        video.controls = true;
+        video.preload = 'metadata';
+        video.title = msg.video.name || t('app.videoMessage');
+        if (/^data:video\/(mp4|webm);base64,/.test(msg.video.base64)) {
+          video.src = msg.video.base64;
+          inner.appendChild(video);
+        } else {
+          inner.appendChild(document.createTextNode(video.title));
+        }
+      }
       if (msg.images) {
         for (const img of msg.images) {
           const p = document.createElement('div');

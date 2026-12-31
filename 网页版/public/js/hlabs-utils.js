@@ -757,37 +757,14 @@
 
   /** Composer order. Catalog efforts outside this list are dropped, not shown. */
   const THINKING_DEPTH_ORDER = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
-  /** What the menu shows until a catalog lookup says otherwise. */
-  const DEFAULT_THINKING_DEPTHS = ['none', 'high', 'max'];
-
-  /**
-   * Depths the composer may offer for this model.
-   *
-   * A catalog `thinkingLevels` list wins (always keeping Off). `thinking: false`
-   * is off-only. Anything else — including a model we have not looked up yet —
-   * keeps the historical off / high / max menu, so a slow catalog fetch cannot
-   * blank the control.
-   */
+  // Missing metadata means the provider decides. Only expose declared efforts.
   function thinkingDepthsFor(model) {
-    if (model && model.thinking === false) return ['none'];
-    const listed = model && Array.isArray(model.thinkingLevels) ? model.thinkingLevels : null;
-    if (!listed || listed.length === 0) return DEFAULT_THINKING_DEPTHS.slice();
-    const allowed = new Set(listed);
-    const ordered = THINKING_DEPTH_ORDER.filter((depth) => depth !== 'none' && allowed.has(depth));
-    if (ordered.length === 0) return DEFAULT_THINKING_DEPTHS.slice();
-    return ['none', ...ordered];
+    if (model?.thinking === false || !Array.isArray(model?.thinkingLevels)) return ['none'];
+    return THINKING_DEPTH_ORDER.filter((d) => d === 'none' || model.thinkingLevels.includes(d));
   }
 
-  /**
-   * Snap a stored depth onto a level this model actually accepts. An illegal
-   * `max` on a low/medium/high model becomes the highest level it does accept,
-   * not a silent fallback to high when high is not in the list.
-   */
   function normalizeThinkingDepth(model, depth) {
-    const allowed = thinkingDepthsFor(model);
-    if (allowed.includes(depth)) return depth;
-    const prefer = ['max', 'xhigh', 'high', 'medium', 'low', 'minimal', 'none'];
-    return prefer.find((level) => allowed.includes(level)) || allowed[0] || 'none';
+    return thinkingDepthsFor(model).includes(depth) ? depth : 'none';
   }
 
   window.HLabsUtils = Object.assign(window.HLabsUtils || {}, {
@@ -825,6 +802,7 @@
     formatTime,
     relativeTime,
     parseContextLength,
+    thinkingEfforts: Object.freeze(THINKING_DEPTH_ORDER.slice(1)),
     thinkingDepthsFor,
     normalizeThinkingDepth,
     formatContextBadge,

@@ -1,6 +1,5 @@
 // Exercise the installed build with a disposable profile. No microphone, API keys or desktop actions.
 const { _electron } = require('../../网页版/node_modules/playwright');
-const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
@@ -66,11 +65,10 @@ let app;
   );
   await app.evaluate(({ Menu }) =>
     Menu.getApplicationMenu()
-      .items.find((i) => i.label === 'Jarvis')
+      .items.find((i) => i.label === '工作区任务')
       .submenu.items[0].click(),
   );
   const panel = await waitFor(() => app.windows().find((w) => w.url().endsWith('/center.html')));
-  await panel.getByText('本机助手在线', { exact: true }).waitFor();
   await panel.locator('#input').fill('保留我');
   await panel.getByText('载入草稿', { exact: true }).click();
   assert.equal(await panel.locator('#input').inputValue(), '保留我');
@@ -78,38 +76,9 @@ let app;
   await panel.locator('#alert').click();
   assert.equal(await panel.locator('#input').inputValue(), '历史任务');
   await panel.locator('[data-page="settings"]').click();
-  await waitFor(async () => (await panel.locator('#voice').textContent()) === '待机');
-  assert.equal(await panel.locator('#vision').textContent(), '待机');
-  assert.ok(await panel.locator('#mic').isHidden());
-  console.log('PASS version, idle chat, task center, draft protection, both models sleeping');
-  // Only terminate the isolated gateway we just spawned, never an existing user process.
-  const parent = app.process().pid;
-  const gateway = () => {
-    const child = execFileSync('/bin/ps', ['-axo', 'pid=,ppid=,command='], { encoding: 'utf8' })
-      .split('\n')
-      .map((s) => s.trim().match(/^(\d+)\s+(\d+)\s+(.+)$/))
-      .find(
-        (m) =>
-          m &&
-          +m[2] === parent &&
-          m[3].includes(
-            path.resolve(executablePath, '../../Resources/assistant/service/vela_daemon.py'),
-          ),
-      );
-    return child && Number(child[1]);
-  };
-  const first = await waitFor(gateway);
-  process.kill(first, 'SIGTERM');
-  await panel.locator('#reconnect').waitFor({ state: 'visible' });
-  assert.equal((await health()).status, 'ok');
-  await panel.locator('#reconnect').click();
-  await panel.getByText('本机助手在线', { exact: true }).waitFor();
-  await waitFor(async () => (await panel.locator('#voice').textContent()) === '待机');
-  assert.notEqual(await waitFor(gateway), first);
   assert.equal(await panel.locator('#input').inputValue(), '历史任务');
   assert.equal((await health()).dsh, 'idle');
-  assert.ok(await panel.locator('#mic').isHidden());
-  console.log('PASS real gateway exit, reconnect, chat and draft preserved, no mic or Code launch');
+  console.log('PASS version, idle chat, task center and draft protection');
 })()
   .catch((e) => {
     console.error(e);

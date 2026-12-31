@@ -8,10 +8,10 @@ OUT="$ROOT/build/icon.iconset"
 ICNS="$ROOT/build/icon.icns"
 rm -rf "$OUT"
 mkdir -p "$OUT"
-cp "$SRC" "$ROOT/assets/logo.png"
 TILE="$(mktemp -d)"
 trap 'rm -rf "$TILE"' EXIT
 swift "$HERE/icon-tile.swift" "$SRC" "$TILE/tile.png"
+sips -z 256 256 "$TILE/tile.png" --out "$ROOT/assets/logo.png" >/dev/null
 for spec in \
   "16 icon_16x16" \
   "32 icon_16x16@2x" \

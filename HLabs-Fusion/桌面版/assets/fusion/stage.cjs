@@ -4,6 +4,21 @@ function stage(root) {
   const official =
     fs.existsSync(path.join(root, 'node_modules/@deepseek-ai/dsh-agent-loop/lib/index.js')) &&
     !fs.existsSync(path.join(root, 'packages/core/agent-loop/lib/index.js'));
+  if (official && fs.existsSync(path.join(root,'node_modules/@deepseek-ai/dsh-tool-agent-team'))) {
+    require('./team-stage.cjs')(root);
+  }
+  // The packaged runtime may already have the model picker from an earlier
+  // adaptation. Refresh that one component without reapplying the other edits.
+  const picker = path.join(root, 'node_modules/@deepseek-ai/dsh-client-ui-model-selection/lib/client.js');
+  if (official && fs.existsSync(picker)) {
+    const original = fs.readFileSync(picker, 'utf8');
+    if (original.includes('function HLabsEffort(')) {
+      const component = /function HLabsEffort\([\s\S]*?(?=;var ModelDirectory=class)/;
+      if (!component.test(original)) throw Error('Harness 推理等级接口已变化');
+      const next = original.replace(component, () => require('./effort.cjs').toString());
+      if (next !== original) fs.writeFileSync(picker, next);
+    }
+  }
   const loop = official ? 'node_modules/@deepseek-ai/dsh-agent-loop' : 'packages/core/agent-loop';
   const controller = official
     ? 'node_modules/@deepseek-ai/dsh-api-session-controller'

@@ -81,6 +81,8 @@ test('POST /api/chat rejects each malformed field with 400 and a specific reason
         },
         /clarifications/,
       ],
+      ['bad video type', { ...VALID, video: { data: 'AAAA', mimeType: 'text/html' } }, /video/],
+      ['bad video data', { ...VALID, video: { data: '----', mimeType: 'video/mp4' } }, /video/],
       ['bad image payload', { ...VALID, images: [{ data: 123 }] }, /image payload/],
     ];
     for (const [label, body, pattern] of cases) {
@@ -219,11 +221,12 @@ async function postTeam(baseUrl: string, body: unknown): Promise<{ status: numbe
   return { status: res.status, json: await res.json().catch(() => null) };
 }
 
-test('legacy team requests cannot re-enable teams locally or remotely', async () => {
+test('legacy team requests cannot change the native team setting locally or remotely', async () => {
   for (const ip of [undefined, '192.168.1.5']) {
     await withDshRoute(ip, async (baseUrl) => {
-      assert.equal((await postTeam(baseUrl, { enabled: true })).status, 404);
-      assert.equal(getDshStatus().agentTeamRequested, false);
+      const before = getDshStatus().agentTeamRequested;
+      assert.equal((await postTeam(baseUrl, { enabled: !before })).status, 404);
+      assert.equal(getDshStatus().agentTeamRequested, before);
     });
   }
 });

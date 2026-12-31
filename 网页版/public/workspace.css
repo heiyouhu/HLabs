@@ -180,9 +180,6 @@ body {
 .hlabs-mac .desk-tool {
   display: inline-flex;
 }
-.hlabs-mac .sidebar-version {
-  display: none;
-}
 .hlabs-mac .desk-bar {
   display: flex;
   justify-content: flex-end;
@@ -241,19 +238,6 @@ body {
 }
 .hlabs-mac .kb-view {
   padding-top: 48px;
-}
-#jarvis {
-  color: var(--ws-muted);
-}
-.mac-web #jarvis {
-  display: inline-flex;
-}
-.mac-web .sidebar-version {
-  display: none;
-}
-#jarvis:hover,
-.mic-active #jarvis {
-  color: var(--ws-blue);
 }
 .mode-capsule {
   top: 9px;

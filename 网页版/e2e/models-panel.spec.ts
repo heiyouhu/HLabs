@@ -119,13 +119,33 @@ test('the add-model modal fills itself from 智能配置 and saves the model', a
   await expect(modal.locator('#mm-maxout')).toHaveValue('8192');
   await expect(modal.locator('#mm-image')).toBeChecked();
 
+  await modal.locator('summary').click();
+  await modal.locator('#mm-video').check();
+  await modal.locator('#mm-medium').check();
   await modal.locator('[data-mm="save"]').click();
   await expect(modal).toHaveCount(0);
 
   const row = detail.locator('.model-list-item', { hasText: 'smart-model' });
   await expect(row).toHaveCount(1);
   await expect(row.locator('.model-list-item-badge').first()).toHaveText('1M');
-  await expect(row.locator('.model-list-item-badge.is-vision')).toHaveCount(1);
+  await expect(row.locator('.model-list-item-badge.is-vision')).toHaveCount(2);
+  await row.locator('[data-action="edit-model"]').click();
+  await expect(detail.locator('#edit-model-video')).toBeChecked();
+  await expect(detail.locator('#edit-model-medium')).toBeChecked();
+  await expect(detail.locator('#edit-model-high')).not.toBeChecked();
+  await detail.locator('#edit-model-image').uncheck();
+  await detail.locator('#edit-model-max').check();
+  await detail.locator('[data-action="confirm-edit-model"]').click();
+  await expect(row.locator('.model-list-item-badge.is-vision')).toHaveText('视频');
+  await page.reload();
+  await page.locator('#model-control-btn').click();
+  await expect(page.locator('.depth-scale input')).toHaveAttribute('max', '2');
+  await expect(page.locator('#file-input')).toHaveAttribute('accept', /video\/mp4/);
+  await expect(page.locator('#file-input')).not.toHaveAttribute('accept', /image/);
+  await page.locator('.depth-scale input').press('End');
+  await expect(page.locator('#depth-caption')).toHaveText('Max');
+  await page.reload();
+  await expect(page.locator('#depth-caption')).toHaveText('Max');
 });
 
 test('the add-model modal validates and can be dismissed without saving', async ({ page }) => {

@@ -88,6 +88,32 @@ test('image description attaches to the real user question, not the attachment c
   assert.equal(events.at(-1)?.data.fullResponse, '最终回答');
 });
 
+test('native video and image reach the same model turn without a preset effort', async () => {
+  const recorded: RecordedRequest[] = [];
+  const restore = mockChatFetch(recorded);
+  try {
+    await runChatPipeline({
+      messages: [{ role: 'user', content: 'compare' }],
+      model: 'test-model',
+      baseUrl: 'https://mock.test/v1',
+      apiKey: 'k',
+      supportsVision: true,
+      images: [{ data: 'QUFBQQ==', mimeType: 'image/png' }],
+      video: { data: 'QUJD', mimeType: 'video/mp4' },
+      sendEvent: () => {},
+    });
+  } finally {
+    restore();
+  }
+  const request = recorded.find((r) => r.body.stream === true)!.body;
+  assert.equal(request.reasoning_effort, undefined);
+  assert.deepEqual(request.messages.at(-1).content, [
+    { type: 'text', text: 'compare' },
+    { type: 'image_url', image_url: { url: 'data:image/png;base64,QUFBQQ==' } },
+    { type: 'video_url', video_url: { url: 'data:video/mp4;base64,QUJD' } },
+  ]);
+});
+
 test('pipeline streams deltas and completes without images or attachments', async () => {
   const recorded: RecordedRequest[] = [];
   const events: Array<{ event: string; data: any }> = [];

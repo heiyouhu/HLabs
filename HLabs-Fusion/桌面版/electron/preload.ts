@@ -34,7 +34,7 @@ const api = {
 
 contextBridge.exposeInMainWorld('hlabsDesktop', api);
 
-// Only trusted button clicks in the local, top-level document reach the assistant.
+// Only trusted button clicks in the local, top-level document reach the task center.
 // Model configuration, permissions and task execution stay in the isolated center.
 if (process.isMainFrame) {
   document.addEventListener('DOMContentLoaded', () => {
@@ -47,19 +47,6 @@ if (process.isMainFrame) {
     }
     ipcRenderer.on('fusion:code', () => {
       document.querySelector<HTMLElement>('#mode-capsule [data-mode="code"]')?.click();
-    });
-    ipcRenderer.on('fusion:indicator', (_event, status) => {
-      document.documentElement.classList.toggle('mic-active', status.mic);
-      document.documentElement.classList.toggle('task-active', status.busy);
-      const logo = document.getElementById('jarvis');
-      if (logo) {
-        logo.title = status.mic
-          ? 'Jarvis · 点击停止聆听'
-          : status.warming
-            ? 'Jarvis · 正在准备语音，点击取消'
-            : 'Jarvis · 开始聆听';
-        logo.setAttribute('aria-label', logo.title);
-      }
     });
   });
 }

@@ -97,41 +97,7 @@
             <path d="M8 7l-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></svg
           >进入 Code
         </button>
-        <button data-op="select">
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M7 12h10m-5-5v10" /></svg
-          >圈选屏幕</button
-        ><button data-op="show">
-          <svg
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.7"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7m0 5h1m3 0h4" /></svg
-          >显示悬浮窗
-        </button>
       </nav>
-      <div class="spacer"></div>
-      <div class="system">
-        <strong><i id="dot"></i><span id="native">正在连接助手</span></strong>
-        <div id="micText" role="status"></div>
-        <button id="reconnect" data-op="reconnect" hidden>重新连接 Jarvis</button>
-        <button id="mic" data-op="toggle" hidden disabled>停止聆听</button>
-      </div>
     </aside>
     <main>
       <div id="alert" role="alert" hidden></div>
@@ -154,7 +120,7 @@
             <button type="submit" class="primary" id="submit">开始任务 ↑</button>
           </div>
         </form>
-        <div class="help" id="hint">首次发送项目内容前需要授权。语音和屏幕先在本机识别。</div>
+        <div class="help" id="hint">首次发送项目内容前需要授权。</div>
         <div id="list"></div>
       </section>
       <section id="projects" hidden>
@@ -167,16 +133,6 @@
       </section>
       <section id="settings" hidden>
         <h1>模型与设置</h1>
-        <h2>本机助手</h2>
-        <div class="card">
-          <div class="row">Qwen3-ASR · 语音识别<span id="voice"></span></div>
-          <div class="row">DeskForge · 屏幕与桌面操作<span id="vision"></span></div>
-          <p>
-            点击主窗口的 Jarvis 图标开始或停止聆听。语音和视觉模型在本机运行，默认空闲 3
-            分钟后释放。
-          </p>
-          <button data-op="settings">语音、快捷键与系统权限 ↗</button>
-        </div>
         <h2>编程模型</h2>
         <div class="card">
           <p>
@@ -193,10 +149,9 @@
             ><button data-op="main">主窗口聊天设置 ↗</button>
           </div>
         </div>
-        <h2>紧急控制</h2>
+        <h2>任务控制</h2>
         <div class="card">
-          <p>按 ⌥⌘. 停止聆听与当前操作。移动鼠标即可接管桌面。</p>
-          <button data-op="stop" class="danger">停止全部助手任务</button>
+          <button data-op="stop" class="danger">停止全部编程任务</button>
         </div>
       </section>
     </main>

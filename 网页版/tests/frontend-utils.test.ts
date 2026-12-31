@@ -624,11 +624,18 @@ test('parseContextLength reads both forms the settings panel stores', () => {
   }
 });
 
-test('thinking depths follow catalog levels and snap an illegal max down', () => {
+test('thinking depths require explicit levels and never guess an unsupported effort', () => {
   const utils = loadUtils();
   // Helpers run in a vm realm; spread before comparing arrays.
   const depths = (model: Record<string, unknown> | null) => [...utils.thinkingDepthsFor(model)];
-  assert.deepEqual(depths(null), ['none', 'high', 'max']);
+  assert.deepEqual(depths(null), ['none']);
+  assert.deepEqual(depths({ thinking: true }), ['none']);
+  assert.deepEqual(depths({ thinkingLevels: ['unknown'] }), ['none']);
+  assert.deepEqual(depths({ thinkingLevels: ['max', 'minimal', 'max'] }), [
+    'none',
+    'minimal',
+    'max',
+  ]);
   assert.deepEqual(depths({ thinkingLevels: ['low', 'medium', 'high'] }), [
     'none',
     'low',
@@ -638,7 +645,7 @@ test('thinking depths follow catalog levels and snap an illegal max down', () =>
   assert.deepEqual(depths({ thinking: false }), ['none']);
   assert.equal(
     utils.normalizeThinkingDepth({ thinkingLevels: ['low', 'medium', 'high'] }, 'max'),
-    'high'
+    'none'
   );
   assert.equal(
     utils.normalizeThinkingDepth({ thinkingLevels: ['low', 'medium', 'high'] }, 'low'),

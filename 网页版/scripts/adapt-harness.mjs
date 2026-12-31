@@ -10,11 +10,12 @@ const cli = JSON.parse(fs.readFileSync(path.join(modules, 'dsh/package.json')));
 if (cli.version !== '0.4.0-rc.1') throw Error('Review Harness integration for ' + cli.version);
 const require = createRequire(import.meta.url);
 const localStage = '../../桌面版/assets/fusion/stage.cjs';
-const stage = require(
+const stagePath = (
   fs.existsSync(path.resolve(import.meta.dirname, localStage))
     ? localStage
     : '../../HLabs-Fusion/桌面版/assets/fusion/stage.cjs'
 );
+const stage = require(stagePath);
 stage(root);
 function adapt(pkg, entry, pairs) {
   const file = path.join(modules, pkg, 'lib', entry);
@@ -27,59 +28,7 @@ function adapt(pkg, entry, pairs) {
   fs.writeFileSync(file, '// HLabs 0.4 integration\n' + source);
 }
 
-// Uses only the effort choices published by the selected provider. Retain the
-// upstream drill-down and submit through the same store as its radio options.
-function HLabsEffort({ react, choices, current, busy, change, label }) {
-  const [preview, setPreview] = react.useState(null);
-  const drag = react.useRef(false);
-  const index = choices.findIndex((choice) => choice.effort === current);
-  if (choices.length < 2 || index < 0) return null;
-  const level = Math.min(preview ?? index, choices.length - 1);
-  const commit = (target) => {
-    const next = choices[target.valueAsNumber];
-    setPreview(null);
-    if (!busy && next && next.effort !== current) change(next.effort);
-  };
-  const h = react.createElement;
-  return h(
-    'label',
-    { className: 'depth-scale' + (level === choices.length - 1 ? ' at-maximum' : '') },
-    h('span', null, label),
-    h('input', {
-      type: 'range',
-      min: 0,
-      max: choices.length - 1,
-      value: level,
-      'aria-valuetext': choices[level].label,
-      'aria-label': label,
-      'aria-disabled': busy,
-      onPointerDown(event) {
-        drag.current = true;
-        event.currentTarget.setPointerCapture(event.pointerId);
-      },
-      onChange(event) {
-        if (drag.current) setPreview(event.currentTarget.valueAsNumber);
-        else commit(event.currentTarget);
-      },
-      onPointerUp(event) {
-        drag.current = false;
-        commit(event.currentTarget);
-      },
-      onPointerCancel() {
-        drag.current = false;
-        setPreview(null);
-      },
-      onKeyDown(event) {
-        if (event.key.startsWith('Arrow')) event.stopPropagation();
-      },
-    }),
-    h(
-      'i',
-      { 'aria-hidden': true },
-      choices.map((c) => h('b', { key: c.key }))
-    )
-  );
-}
+const HLabsEffort = require(path.join(path.dirname(stagePath), 'effort.cjs'));
 const slot = 'renderSlot(`conversation.input.model.options`,';
 // Match the Chat column and its independent desktop/mobile open states.
 adapt('dsh-client-ui-layout', 'client.js', [

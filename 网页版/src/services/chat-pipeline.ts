@@ -18,6 +18,7 @@ import type {
   ApiFormat,
   ChatMessage,
   ImageInput,
+  VideoInput,
   PersonalizationInput,
   ResearchClarification,
   ResearchDepth,
@@ -43,6 +44,7 @@ import { config } from '../config.js';
 export interface ChatPipelineInput {
   messages: ChatMessage[];
   images?: ImageInput[];
+  video?: VideoInput;
   thinkingDepth?: ThinkingDepth;
   model?: string;
   personalization?: PersonalizationInput;
@@ -428,6 +430,7 @@ export async function runChatPipeline(input: ChatPipelineInput): Promise<void> {
   const {
     messages,
     images = [],
+    video,
     thinkingDepth,
     model,
     personalization,
@@ -614,6 +617,24 @@ export async function runChatPipeline(input: ChatPipelineInput): Promise<void> {
         };
       }
     }
+  }
+
+  if (video && lastUserMsgIndex >= 0) {
+    const user = budgeted[lastUserMsgIndex];
+    const parts = Array.isArray(user.content)
+      ? user.content
+      : [{ type: 'text' as const, text: user.content || '请分析这段视频' }];
+    budgeted[lastUserMsgIndex] = {
+      ...user,
+      content: [
+        ...parts,
+        {
+          type: 'video_url',
+          video_url: { url: `data:${video.mimeType};base64,${video.data}` },
+        },
+      ],
+    };
+    appendedAfterFit = true;
   }
 
   // ── Step 2: optional web search / deep research ──

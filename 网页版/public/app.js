@@ -15,7 +15,7 @@
     isStreaming: false,
     attachments: [],
     textAttachments: [],
-    thinkingDepth: 'max',
+    thinkingDepth: 'none',
     userScrolledUp: false,
     abortController: null,
     model: null,
@@ -53,6 +53,11 @@
     historyHasMore: false,
     historyTotalHint: null,
   };
+
+  /** Chat knowledge-base manager, initialized at the bottom of this closure. */
+  let chatKbUi = null;
+  /** Folder picked for the next welcome-screen message, before a conversation exists. */
+  let knowledgeBaseDraft = null;
 
   // Expose state and toast for the agent mode module
   window.__appState = state;
@@ -325,6 +330,7 @@
     state.mode = mode;
     updateTopBar();
     syncComposerAvailability();
+    chatKbUi?.sync();
   }
 
   function navigateTo(path) {
@@ -376,6 +382,7 @@
         }
       }
       if (conv) {
+        knowledgeBaseDraft = null;
         state.activeId = id;
         persist();
         state.appMode = 'chat';
@@ -884,6 +891,7 @@
   function switchConv(id) {
     // Attachments belong to the turn they were staged for, not to the session.
     clearComposerAttachments();
+    knowledgeBaseDraft = null;
     state.activeId = id;
     persist();
     navigateTo('/c/' + id);
@@ -893,6 +901,7 @@
   async function startNewSession() {
     if (state.isStreaming) stopStreaming();
     clearComposerAttachments();
+    knowledgeBaseDraft = null;
     state.activeId = null;
     await window.HLabsStorage.setSetting('activeConversationId', null);
     if (location.pathname !== '/') history.pushState(null, '', '/');
@@ -949,6 +958,79 @@
 
   function ensureConv() {
     return getConv() || newConv();
+  }
+
+  /**
+   * The folder binding a conversation carries into Chat. It is intentionally
+   * plain data (id/name/path) so IndexedDB persistence and backup carry it like
+   * any other conversation field; the folder list itself lives in localStorage.
+   */
+  function knowledgeBaseForConversation(conv) {
+    const kb = conv && conv.knowledgeBase;
+    if (!kb || typeof kb !== 'object') return null;
+    const id = typeof kb.id === 'string' ? kb.id.trim() : '';
+    const path = typeof kb.path === 'string' ? kb.path.trim() : '';
+    if (id === '' || path === '') return null;
+    const rawName = typeof kb.name === 'string' ? kb.name.trim() : '';
+    const fallbackName = path.split(/[\\/]/).filter(Boolean).pop() || path;
+    return { id, name: rawName || fallbackName, path };
+  }
+
+  /** What the context bar should show: pending pick on welcome, else the live conversation. */
+  function knowledgeBaseForUi() {
+    if (state.mode === 'welcome' && knowledgeBaseDraft) return knowledgeBaseDraft;
+    return knowledgeBaseForConversation(getConv());
+  }
+
+  /**
+   * Enter knowledge-base Chat WITHOUT creating an empty conversation or
+   * navigating away from the real welcome screen. The folder is attached to
+   * the first message this new conversation sends, preserving the original
+   * welcome layout, logo, greeting and starter prompts until then.
+   */
+  async function enterKnowledgeBaseWelcome(kb) {
+    const normalized = knowledgeBaseForConversation({ knowledgeBase: kb });
+    if (!normalized || !state.storageReady) return;
+    await startNewSession();
+    knowledgeBaseDraft = normalized;
+    chatKbUi?.sync();
+    showToast(t('app.chatKbConnected', { name: normalized.name }));
+    requestAnimationFrame(() => dom.inputContent?.focus());
+  }
+
+  /** From the context bar: welcome changes the pending folder, a live chat rebinds itself. */
+  function bindKnowledgeBaseToCurrentConversation(kb) {
+    const normalized = knowledgeBaseForConversation({ knowledgeBase: kb });
+    if (!normalized) return;
+    const conv = state.mode === 'welcome' ? null : getConv();
+    if (!conv) {
+      void enterKnowledgeBaseWelcome(kb);
+      return;
+    }
+    if (state.isStreaming) stopStreaming();
+    conv.knowledgeBase = normalized;
+    markDirty(conv);
+    void persist();
+    chatKbUi?.sync();
+    showToast(t('app.chatKbConnected', { name: normalized.name }));
+    dom.inputContent?.focus();
+  }
+
+  /** Leave knowledge-base mode for this conversation without deleting history. */
+  function clearKnowledgeBaseFromCurrentConversation() {
+    if (state.mode === 'welcome' && knowledgeBaseDraft) {
+      knowledgeBaseDraft = null;
+      chatKbUi?.sync();
+      return;
+    }
+    const conv = getConv();
+    if (!conv || !conv.knowledgeBase) return;
+    if (state.isStreaming) stopStreaming();
+    delete conv.knowledgeBase;
+    markDirty(conv);
+    void persist();
+    chatKbUi?.sync();
+    showToast(t('app.chatKbUnbound'));
   }
 
   function retryConversation(conv, targetMsg) {
@@ -1450,23 +1532,60 @@
     }
   }
 
+  function readMediaUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const isVideo = (item) => item.mimeType?.startsWith('video/');
+
+  function mediaAllowed(images, video) {
+    const inputs = currentMeta()?.inputTypes;
+    if (video && !inputs?.includes('video')) {
+      showToast(t('app.modelNoVideo'));
+      return false;
+    }
+    if (images?.length && !inputs?.includes('image')) {
+      showToast(t('app.modelNoImage'));
+      return false;
+    }
+    return true;
+  }
+
   async function handleFiles(files) {
     if (!files) return;
-    const selectedModel = state.modelList.find((m) => m.id === state.model);
-    const imageAllowed =
-      !Array.isArray(selectedModel?.inputTypes) || selectedModel.inputTypes.includes('image');
     const textExtensions =
       /\.(txt|md|markdown|json|csv|js|mjs|cjs|ts|tsx|jsx|html|css|py|java|go|rs|sh|ya?ml|toml|xml|sql)$/i;
     // Document attachments parse in parallel after the loop; their placeholder
     // entries are visible (「解析中…」) the moment the files are picked.
     const docParseJobs = [];
     for (const f of Array.from(files)) {
-      if (f.type.startsWith('image/')) {
-        if (!imageAllowed) {
-          showToast(t('app.modelNoImage'));
+      if (f.type.startsWith('video/')) {
+        if (!mediaAllowed([], f)) continue;
+        if (
+          !['video/mp4', 'video/webm'].includes(f.type) ||
+          !f.size ||
+          f.size > 10 * 1024 * 1024 ||
+          state.attachments.some(isVideo)
+        ) {
+          showToast(t('app.videoHelp'));
           continue;
         }
-        if (state.attachments.length >= 4) {
+        const base64 = await readMediaUrl(f).catch(() => null);
+        if (!base64 || state.attachments.some(isVideo)) {
+          showToast(t('app.videoHelp'));
+          continue;
+        }
+        state.attachments.push({ base64, name: f.name, mimeType: f.type });
+        continue;
+      }
+      if (f.type.startsWith('image/')) {
+        if (!mediaAllowed([f])) continue;
+        if (state.attachments.filter((a) => !isVideo(a)).length >= 4) {
           showToast(t('app.max4Images'));
           continue;
         }
@@ -1474,15 +1593,7 @@
           showToast(t('app.imgMax4MB'));
           continue;
         }
-        const base64 = await compressImageToDataUrl(f).catch(
-          () =>
-            new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = () => reject(reader.error);
-              reader.readAsDataURL(f);
-            })
-        );
+        const base64 = await compressImageToDataUrl(f).catch(() => readMediaUrl(f));
         const detectedMime = /^data:([^;]+);/.exec(base64 || '')?.[1] || 'image/jpeg';
         state.attachments.push({ base64, name: f.name, mimeType: detectedMime });
         continue;
@@ -1557,14 +1668,20 @@
     state.attachments.forEach((att, i) => {
       const div = document.createElement('div');
       div.className = 'attachment-item';
-      const image = document.createElement('img');
+      const video = isVideo(att);
+      const image = document.createElement(video ? 'video' : 'img');
+      if (video) {
+        image.muted = true;
+        image.preload = 'metadata';
+        div.classList.add('has-video');
+      }
       image.src = att.base64;
-      image.alt = att.name || '';
+      image.title = image.alt = att.name || '';
       const removeButton = document.createElement('button');
       removeButton.className = 'attachment-remove';
       removeButton.type = 'button';
-      removeButton.title = t('app.removeImg');
-      removeButton.setAttribute('aria-label', t('app.removeImg'));
+      removeButton.title = t(video ? 'app.removeVideo' : 'app.removeImg');
+      removeButton.setAttribute('aria-label', removeButton.title);
       removeButton.textContent = '×';
       removeButton.addEventListener('click', () => {
         state.attachments.splice(i, 1);
@@ -1708,6 +1825,20 @@
     );
   }
 
+  // Composer choices are local UI state. Commit each discrete step synchronously
+  // so a reload cannot race an IndexedDB write or change Code's shared effort.
+  const chatEffortsKey = 'hlabs_chat_efforts';
+  const effortKey = (providerId, modelId) => JSON.stringify([providerId, modelId]);
+  function readChatEfforts() {
+    try {
+      const value = JSON.parse(localStorage.getItem(chatEffortsKey));
+      if (value && typeof value === 'object' && !Array.isArray(value)) return value;
+    } catch {
+      // An unreadable preference must not block the composer.
+    }
+    return {};
+  }
+
   function allowedDepths(modelId) {
     const id = modelId || state.model;
     const model = state.modelList.find((item) => item.id === id) || null;
@@ -1771,13 +1902,15 @@
   // Recompute chip availability based on the chosen model's capabilities
   function updateModelDependentUI() {
     const meta = currentMeta();
-    const supportsThinking = meta ? meta.thinking : true;
-    if (!supportsThinking && state.thinkingDepth !== 'none') {
-      // MiMo (and other non-thinking models): force no thinking
-      state.thinkingDepth = 'none';
+    state.thinkingDepth = normalizeDepthForModel(state.model, meta?.chatEffort);
+    if (dom.fileInput) {
+      const documents = dom.fileInput.accept.split(',').filter((v) => v.startsWith('.'));
+      dom.fileInput.accept = [
+        ...(meta?.inputTypes?.includes('image') ? ['image/*'] : []),
+        ...(meta?.inputTypes?.includes('video') ? ['video/mp4', 'video/webm'] : []),
+        ...documents,
+      ].join(',');
     }
-    state.thinkingDepth = normalizeDepthForModel(state.model, state.thinkingDepth);
-    localStorage.setItem(`hlabs_thinking_${state.appMode}`, state.thinkingDepth);
     updateChipStates();
     syncComposerAvailability();
   }
@@ -1905,18 +2038,18 @@
       dom.modeControlMenu.innerHTML = `
         <button type="button" class="current-model" data-section="model">
           <span>${escapeHtml(modelDisplayLabel(state.model))}</span>
-          <small>${escapeHtml(depthLabel(state.thinkingDepth))}</small> ›
+          ${depths.length > 1 ? '<small></small>' : ''} ›
         </button>
-        <label class="depth-scale">
+        ${
+          depths.length > 1
+            ? `<label class="depth-scale">
           <span>${t('app.depthTitle')}</span>
-          ${
-            depths.length > 1
-              ? `<input type="range" min="0" max="${depths.length - 1}" value="${index}"
+          <input type="range" min="0" max="${depths.length - 1}" value="${index}"
             aria-valuetext="${escapeAttr(depthLabel(depths[index]))}">
-            <i aria-hidden="true">${depths.map(() => '<b></b>').join('')}</i>`
-              : ''
-          }
-        </label>`;
+          <i aria-hidden="true">${depths.map(() => '<b></b>').join('')}</i>
+        </label>`
+            : ''
+        }`;
       paintDepth(depths[index]);
       return;
     }
@@ -2039,10 +2172,6 @@
     if (typeof settings.memoryEnabled === 'boolean') state.memoryEnabled = settings.memoryEnabled;
     if (settings.modelSettings) {
       state.modelSettings = settings.modelSettings;
-      if (state.modelSettings.sharedEffort) {
-        state.thinkingDepth = state.modelSettings.sharedEffort;
-        localStorage.setItem('hlabs_thinking_chat', state.thinkingDepth);
-      }
     }
     if (settings.usageStats && typeof settings.usageStats === 'object') {
       state.usageStats = settings.usageStats;
@@ -2858,7 +2987,7 @@
     }
   }
 
-  function effectivePersonalization(project) {
+  function effectivePersonalization(project, knowledgeBase) {
     const context = [];
     if (state.profile.nickname) context.push(`用户${t('app.nickname')}：${state.profile.nickname}`);
     if (state.profile.occupation)
@@ -2873,7 +3002,14 @@
             .join('\n')
       );
     }
-    const custom = [state.personalization.customInstructions, context.join('\n')]
+    const knowledgeInstruction = knowledgeBase
+      ? `当前对话绑定了知识库「${knowledgeBase.name}」。回答时优先依据本轮提供的知识库检索片段，引用时说明来自哪份文档；如果没有检索到相关片段，请明确说明知识库中没有足够依据，不要编造。`
+      : '';
+    const custom = [
+      state.personalization.customInstructions,
+      context.join('\n'),
+      knowledgeInstruction,
+    ]
       .filter(Boolean)
       .join('\n\n')
       .slice(0, 10_000);
@@ -2902,6 +3038,12 @@
   function serializeMessagesForApi(messages, currentUser) {
     // 服务端 MAX_MESSAGES=100 直接 400：只发尾部窗口，本地历史保持完整。
     return apiMessageWindow(messages, MAX_API_MESSAGES).map((message) => {
+      if (message !== currentUser && message.video) {
+        return {
+          role: message.role,
+          content: `[${t('app.videoMessage')}] ${message.content || ''}`,
+        };
+      }
       if (message !== currentUser && message.images?.length) {
         const description = message.imageDescription || '[历史图片已上传，但没有可用的图片描述]';
         return {
@@ -3007,7 +3149,10 @@
     updateProcessAnalysis,
     addProcessOutline,
   });
-  const renderMessages = (...args) => messageListUi.renderMessages(...args);
+  const renderMessages = (...args) => {
+    messageListUi.renderMessages(...args);
+    chatKbUi?.sync();
+  };
   const renderNewUserMessage = (...args) => messageListUi.renderNewUserMessage(...args);
 
   /** Ask the server for up to three clarifying questions. [] on any failure. */
@@ -3251,6 +3396,45 @@
   }
   window.__friendlyError = friendlyError;
 
+  /** Retrieve top excerpts from the conversation's selected local folder for this turn. */
+  async function retrieveKnowledgeBaseForTurn(kb, query, signal) {
+    const response = await fetch('/api/kb/retrieve', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ path: kb.path, query: String(query || '').slice(0, 8_000), topK: 5 }),
+      signal,
+    });
+    let data = null;
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
+    if (!response.ok) {
+      const detail = (data && data.error) || `HTTP ${response.status}`;
+      throw new Error(t('app.chatKbRetrieveFailed', { detail }));
+    }
+    if (!data || !Number.isFinite(data.files) || data.files <= 0) {
+      throw new Error(t('app.chatKbEmpty'));
+    }
+    if (!Array.isArray(data.selected)) return [];
+    return data.selected
+      .filter(
+        (block) =>
+          block &&
+          typeof block.content === 'string' &&
+          block.content.length > 0 &&
+          block.content.length <= 60_000
+      )
+      .slice(0, 8)
+      .map((block) => ({
+        ...(typeof block.source === 'string' ? { source: block.source.slice(0, 240) } : {}),
+        ...(Number.isFinite(block.ord) ? { ord: block.ord } : {}),
+        ...(Number.isFinite(block.score) ? { score: block.score } : {}),
+        content: block.content,
+      }));
+  }
+
   async function doSend(text, options = {}) {
     if (!options.force) {
       if (state.isStreaming) {
@@ -3284,7 +3468,9 @@
     // welcome page the send navigates first — so reading `state.attachments`
     // afterwards found an empty list and dropped what the user had staged,
     // images and files alike, without saying so.
-    const pendingImages = reuseLastUser ? [] : state.attachments.slice();
+    const pendingImages = reuseLastUser ? [] : state.attachments.filter((a) => !isVideo(a));
+    const pendingVideo = reuseLastUser ? undefined : state.attachments.find(isVideo);
+    if (!mediaAllowed(pendingImages, pendingVideo)) return;
     // 发送键已把「解析中」的条目排除在外，这里再滤一道：真发出去的附件必须有内容。
     const pendingTextAttachments = reuseLastUser
       ? []
@@ -3303,7 +3489,13 @@
     // If in welcome mode, create first conversation and navigate
     let conv;
     if (state.mode === 'welcome') {
+      const pendingKnowledgeBase = knowledgeBaseDraft;
+      knowledgeBaseDraft = null;
       conv = newConv();
+      if (pendingKnowledgeBase) {
+        conv.knowledgeBase = pendingKnowledgeBase;
+        markDirty(conv);
+      }
       navigateTo('/c/' + conv.id);
     } else {
       conv = ensureConv();
@@ -3320,6 +3512,7 @@
       const idx = lastUserIdx(conv.messages);
       if (idx < 0) return;
       userMsg = conv.messages[idx];
+      if (!mediaAllowed(userMsg.images, userMsg.video)) return;
       userAnchorIndex = idx;
       userText = isEmptyImageOnlyContent(userMsg.content) ? '' : userMsg.content;
     } else {
@@ -3330,6 +3523,7 @@
         // and showed it in an English UI. Empty is valid (`isMessageContent`
         // accepts it) and the UI renders a localised label instead.
         content: userText || '',
+        video: pendingVideo,
         images: pendingImages.length
           ? pendingImages.map((a) => ({ base64: a.base64, name: a.name, mimeType: a.mimeType }))
           : undefined,
@@ -3428,6 +3622,7 @@
     scrollBottom();
 
     const selectedModel = getModel();
+    const selectedDepth = normalizeDepthForModel(selectedModel, state.thinkingDepth);
     const singleRunId = uid();
     const singleStartedAt = Date.now();
 
@@ -3561,6 +3756,24 @@
     // Everything below runs inside try/finally so streaming state (send
     // button, mode capsule) is always restored, even on setup failures.
     try {
+      // Knowledge-base turn: retrieve relevant excerpts BEFORE calling the
+      // model, then pass them through the existing `retrieved` Chat field. The
+      // model, provider and streaming UI stay exactly the same.
+      const activeKnowledgeBase = knowledgeBaseForConversation(conv);
+      let kbRetrieved = [];
+      if (activeKnowledgeBase) {
+        const typingText = asstDiv.querySelector('.typing-text');
+        if (typingText) {
+          typingText.textContent = t('app.chatKbRetrieving', { name: activeKnowledgeBase.name });
+        }
+        kbRetrieved = await retrieveKnowledgeBaseForTurn(
+          activeKnowledgeBase,
+          userText || '',
+          streamController.signal
+        );
+        if (typingText) typingText.textContent = t('app.thinking');
+      }
+
       // ── Deep research: clarification phase ──
       // Armed from the + menu; one-shot (cleared the moment it is consumed).
       // The clarify card takes over the assistant shell that held the typing
@@ -3633,10 +3846,20 @@
       const requestBody = {
         messages: msgsForAPI,
         images: imageList.length ? imageList : undefined,
-        thinkingDepth: state.thinkingDepth,
+        video: userMsg.video?.base64
+          ? {
+              mimeType: userMsg.video.mimeType,
+              data: userMsg.video.base64.split(',').at(-1),
+            }
+          : undefined,
+        thinkingDepth: selectedDepth,
         model: selectedModel,
-        personalization: effectivePersonalization(projectForConversation(conv)),
+        personalization: effectivePersonalization(
+          projectForConversation(conv),
+          activeKnowledgeBase
+        ),
         attachments: userMsg.attachments,
+        retrieved: kbRetrieved.length ? kbRetrieved : undefined,
         // 联网搜索：开关与触发方式来自设置面板；密钥可留空（服务器 .env 兜底）。
         // 关闭时不带密钥，避免无用凭据出现在不会检索的请求里。
         searchEnabled: Boolean(state.webSearch.enabled) || Boolean(researchParams),
@@ -3985,7 +4208,7 @@
                   // Search-process narrative only; never show final-model rumination
                   // (especially leaked system-prompt / "do I have search?" text).
                   if (searchResultCount > 0 || searchSources?.length || searchPlanThought) break;
-                  if (state.thinkingDepth === 'none') break;
+                  if (selectedDepth === 'none') break;
                   // 服务端重跑本轮前会先撤回上一次尝试的思考（空回答重试）。不清理的话
                   // 时间线里会连着两轮的思考，却只对应一个回答。
                   if (d.reset) {
@@ -4468,10 +4691,8 @@
   // ═══════════════════════════════════════════════════════════════════
   async function setAppMode() {
     // Chat-oriented defaults only. 代码模式在独立的 /harness/ 分支内。
-    state.thinkingDepth = localStorage.getItem('hlabs_thinking_chat') || 'max';
-    state.thinkingDepth = normalizeDepthForModel(state.model, state.thinkingDepth);
+    state.thinkingDepth = normalizeDepthForModel(state.model, currentMeta()?.chatEffort);
     state.appMode = 'chat';
-    localStorage.setItem('hlabs_thinking_chat', state.thinkingDepth);
     dom.inputContent.setAttribute('placeholder', t('app.inputPlaceholder'));
     closeComposerMenus();
     updateChipStates();
@@ -4676,6 +4897,29 @@
     state.memories = memories;
     state.appMode = 'chat';
     state.activeId = storageState.activeConversationId;
+    // Compatibility with the first KB build: it pre-created an empty
+    // conversation as soon as a folder was chosen, which replaced the real
+    // welcome screen with the bare in-chat layout. Move that selection back to
+    // the pending-draft flow and drop the empty auto-created shells.
+    const legacyEmptyKb = state.conversations.filter(
+      (c) => knowledgeBaseForConversation(c) && Array.isArray(c.messages) && c.messages.length === 0
+    );
+    if (legacyEmptyKb.length > 0) {
+      const activeLegacy = legacyEmptyKb.find((c) => c.id === state.activeId);
+      if (activeLegacy) {
+        knowledgeBaseDraft = knowledgeBaseForConversation(activeLegacy);
+        state.activeId = null;
+        void window.HLabsStorage.setSetting('activeConversationId', null).catch(() => {});
+        if (location.pathname.startsWith('/c/')) history.replaceState(null, '', '/');
+      }
+      const legacyIds = new Set(legacyEmptyKb.map((c) => c.id));
+      state.conversations = state.conversations.filter((c) => !legacyIds.has(c.id));
+      invalidateConvIndex();
+      renderHistory();
+      for (const c of legacyEmptyKb) {
+        void window.HLabsStorage.deleteConversation(c.id).catch(() => {});
+      }
+    }
     state.storageReady = true;
     state.persistentStorage = storageState.persistentStorage ?? null;
     // 跨版本（网页版 ⇄ 桌面版）Chat 数据同步：共享存储拉取/推送。
@@ -4815,16 +5059,6 @@
     dom.newChatBtn.addEventListener('click', () => {
       closeMobileSidebar();
       void startNewSession();
-    });
-
-    document.getElementById('jarvis')?.addEventListener('click', async (event) => {
-      if (!event.isTrusted || window.hlabsDesktop) return;
-      try {
-        const res = await fetch('/api/sync/jarvis', { method: 'POST', headers: authHeaders() });
-        if (!res.ok) throw Error();
-      } catch {
-        showToast('无法打开 Jarvis，请检查本机 HLabs 桌面版。');
-      }
     });
 
     document.getElementById('other-projects')?.addEventListener('click', async (event) => {
@@ -5015,7 +5249,7 @@
       const clipboard = e.clipboardData;
       if (!clipboard) return;
       for (const item of clipboard.items) {
-        if (item.type.startsWith('image/')) {
+        if (item.type.startsWith('image/') || item.type.startsWith('video/')) {
           e.preventDefault();
           const file = item.getAsFile();
           if (file) handleFiles([file]);
@@ -5136,19 +5370,22 @@
     }
 
     const saveEffort = () => {
-      state.modelSettings.sharedEffort = state.thinkingDepth;
-      void window.HLabsStorage.setSetting('modelSettings', state.modelSettings).catch(() => {});
+      const meta = currentMeta();
+      if (!meta || meta.chatEffort === state.thinkingDepth) return;
+      meta.chatEffort = state.thinkingDepth;
+      const efforts = readChatEfforts();
+      const key = effortKey(meta.providerId, meta.id);
+      if (meta.chatEffort === 'none') delete efforts[key];
+      else efforts[key] = meta.chatEffort;
+      localStorage.setItem(chatEffortsKey, JSON.stringify(efforts));
     };
-    dom.modeControlMenu.addEventListener('change', (event) => {
-      if (event.target.type === 'range') saveEffort();
-    });
     dom.modeControlMenu.addEventListener('input', (event) => {
       if (event.target.type !== 'range') return;
       const depth = allowedDepths()[event.target.valueAsNumber];
       if (!depth) return;
       paintDepth(depth);
       state.thinkingDepth = depth;
-      localStorage.setItem(`hlabs_thinking_${state.appMode}`, depth);
+      saveEffort();
     });
     dom.modeControlMenu.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -5167,7 +5404,6 @@
         if (!allowedDepths().includes(opt.dataset.depth)) return;
         state.thinkingDepth = opt.dataset.depth;
         saveEffort();
-        localStorage.setItem(`hlabs_thinking_${state.appMode}`, state.thinkingDepth);
         updateChipStates();
         closeComposerMenus();
         return;
@@ -5180,11 +5416,10 @@
       }
       if (model && model !== state.model) {
         state.model = model;
-        state.thinkingDepth = normalizeDepthForModel(model, state.thinkingDepth);
         localStorage.setItem('hlabs_model', model);
-        saveEffort();
-        localStorage.setItem(`hlabs_thinking_${state.appMode}`, state.thinkingDepth);
         updateModelDependentUI();
+        // Keep syncing the model selection without writing a global effort.
+        void window.HLabsStorage.setSetting('modelSettings', state.modelSettings).catch(() => {});
       }
       closeComposerMenus();
     });
@@ -5211,6 +5446,7 @@
   function applyModelSettings() {
     if (!Array.isArray(state.modelList)) return;
     const settings = getModelSettings();
+    const efforts = readChatEfforts();
     state.modelList = state.modelList.filter((m) => !settings.disabledModels.includes(m.id));
     if (Array.isArray(settings.customProviders)) {
       for (const provider of settings.customProviders) {
@@ -5226,9 +5462,11 @@
             contextLength: m.contextLength || '64K',
             price: t('app.priceCustom'),
             capabilities: [t('app.conversations')],
-            // Catalog `thinking: false` is the only hard off. Otherwise the
-            // backend drops reasoning_effort when a provider rejects it, and
-            // thinkingLevels (when present) replaces the generic depth menu.
+            providerId: provider.id,
+            chatEffort: window.HLabsUtils.normalizeThinkingDepth(
+              m,
+              efforts[effortKey(provider.id, m.id)]
+            ),
             thinking: m.thinking !== false,
             icon: '🔌',
             available: true,
@@ -5249,6 +5487,25 @@
 
   // Translate static markup baked into index.html (data-i18n attributes).
   window.HLabsUtils.applyStaticI18n(document);
+
+  // Chat knowledge-base manager lives in /js/chat-kb.js; this bridge gives it
+  // only the operations it needs, so it cannot reach into Chat state directly.
+  chatKbUi = window.HLabsChatKb
+    ? window.HLabsChatKb.init({
+        t,
+        escapeHtml,
+        escapeAttr,
+        authHeaders,
+        showToast,
+        trapFocus,
+        setModalBackgroundInert,
+        getConversation: () => getConv(),
+        getKnowledgeBase: () => knowledgeBaseForUi(),
+        startConversation: (kb) => void enterKnowledgeBaseWelcome(kb),
+        bindConversation: (kb) => bindKnowledgeBaseToCurrentConversation(kb),
+        clearConversation: () => clearKnowledgeBaseFromCurrentConversation(),
+      })
+    : null;
 
   init().catch((error) => {
     console.error(error);

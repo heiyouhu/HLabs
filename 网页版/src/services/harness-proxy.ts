@@ -433,10 +433,10 @@ void waitForHarness();
                 '<script src="/theme-boot.js?v=1"></script>' +
                   '<link rel="stylesheet" href="/mode-transition.css?v=5" />' +
                   '<link rel="stylesheet" href="/theme.css?v=8" />' +
-                  '<link rel="stylesheet" href="/code-mode-overlay.css?v=8" />' +
+                  '<link rel="stylesheet" href="/code-mode-overlay.css?v=9" />' +
+                  '<link rel="stylesheet" href="/team/dock.css?v=322" />' +
                   '<link rel="stylesheet" href="/harness-usage-panel.css?v=2" />' +
-                  '<script src="/mode-bridge.js?v=13"></script>' +
-                  '<script src="/effort-motion.js?v=2"></script></head>'
+                  '<script src="/mode-bridge.js?v=13"></script></head>'
               );
               // The workspace picker in the sidebar is the only mode switch.
               html = html.replace(

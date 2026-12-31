@@ -27,6 +27,22 @@ export function isPermissionAllowed(
   return ALLOWED_PERMISSIONS.has(permission) && isServerOrigin(contentsUrl, serverBaseUrl);
 }
 
+/** Electron groups camera and microphone under media. Both the permission
+ * probe and the actual request must be for Code's own audio-only main frame. */
+export function allowsCodeMicrophone(
+  url: string,
+  base: string,
+  frame: { isMainFrame: boolean; requestingUrl?: string; securityOrigin?: string },
+  kinds: readonly string[],
+  origin?: string
+): boolean {
+  if (!frame.isMainFrame || kinds.length !== 1 || kinds[0] !== 'audio') return false;
+  if (!isServerOrigin(url, base) || !new URL(url).pathname.startsWith('/harness/')) return false;
+  return [frame.requestingUrl, frame.securityOrigin, origin].every(
+    (source) => source === undefined || isServerOrigin(source, base)
+  );
+}
+
 export class WindowRecoveryBudget {
   private attempts: number[] = [];
 

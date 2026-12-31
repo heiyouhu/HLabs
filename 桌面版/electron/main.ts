@@ -1,4 +1,13 @@
-import { app, BrowserWindow, dialog, nativeTheme, screen, session, shell } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  nativeTheme,
+  screen,
+  session,
+  shell,
+  systemPreferences,
+} from 'electron';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FileLogger } from './logger';
@@ -13,6 +22,7 @@ import {
 } from './window-state';
 import { registerIpc } from './ipc';
 import {
+  allowsCodeMicrophone,
   classifyNavigation,
   externalHttpUrl,
   isPermissionAllowed,
@@ -82,14 +92,44 @@ function hardenSession(): void {
     !mainWindow.isDestroyed() &&
     contents === mainWindow.webContents;
 
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => {
+  const canUseMic = (
+    contents: Electron.WebContents | null,
+    details: Electron.PermissionRequest | Electron.PermissionCheckHandlerHandlerDetails,
+    kinds: string[],
+    origin?: string
+  ) =>
+    isTrustedContents(contents) &&
+    manager !== null &&
+    contents !== null &&
+    allowsCodeMicrophone(contents.getURL(), manager.baseUrl(), details, kinds, origin);
+
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (permission === 'media') {
+      const kinds = ('mediaTypes' in details && details.mediaTypes) || [];
+      if (!canUseMic(contents, details, kinds)) return callback(false);
+      if (process.platform !== 'darwin') return callback(true);
+      const status = systemPreferences.getMediaAccessStatus('microphone');
+      if (status !== 'not-determined') return callback(status === 'granted');
+      void systemPreferences.askForMediaAccess('microphone').then(
+        (allowed) => callback(allowed && canUseMic(contents, details, kinds)),
+        () => callback(false)
+      );
+      return;
+    }
     callback(
       isTrustedContents(contents) &&
         manager !== null &&
         isPermissionAllowed(permission, contents?.getURL() ?? '', manager.baseUrl())
     );
   });
-  session.defaultSession.setPermissionCheckHandler((contents, permission) => {
+  session.defaultSession.setPermissionCheckHandler((contents, permission, origin, details) => {
+    if (permission === 'media') {
+      return (
+        canUseMic(contents, details, [details.mediaType ?? 'unknown'], origin) &&
+        (process.platform !== 'darwin' ||
+          systemPreferences.getMediaAccessStatus('microphone') === 'granted')
+      );
+    }
     return (
       isTrustedContents(contents) &&
       manager !== null &&

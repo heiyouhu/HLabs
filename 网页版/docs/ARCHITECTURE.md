@@ -1,4 +1,4 @@
-# HLabs 架构说明（V3.0.0）
+# HLabs 架构说明（V3.2.0）
 
 ## 1. 总览
 
@@ -162,6 +162,23 @@ Harness 自己直连 provider（settings.yaml 里就是 OpenAI 兼容客户端�
 复制以适配明暗主题）。面板是复刻版仪表盘：范围 tab + 四张统计卡 + **手写 SVG 面积图**
 （CSP 只放行 'self'、public/ 无构建步骤，不引图表库）+ 按模型条形分解 + 明细表。
 
+**Chat 知识库（本地文件夹）**：侧栏「知识库」打开 `public/js/chat-kb.js` 管理的弹窗：
+列表保存在本机 localStorage（`hlabs_chat_knowledge_bases_v1`），选文件夹时调用
+`POST /api/kb/directories` 由服务端列举目录，确认后调用 `POST /api/kb/retrieve`
+校验并预热索引。文件夹登记后先成为欢迎页的待发知识库草稿（`enterKnowledgeBaseWelcome`），
+不提前创建空会话，因此欢迎页的 Chat 原版布局、问候和推荐问题保持不变；直到首条消息
+发送时 `doSend` 才创建普通 Chat 会话并保存 `knowledgeBase = { id, name, path }`（随
+IndexedDB 会话持久化，刷新可恢复）。输入框上方与输入框同宽的中性色上下文条显示当前知识库，
+可点击更换或退出；旧版自动创建的空知识库会话在启动时迁移回这一待发流程。
+每轮发送前，`retrieveKnowledgeBaseForTurn` 先向 `/api/kb/retrieve` 取相关片段，
+通过 Chat 既有的 `retrieved` 字段进入 `chat-pipeline` 的 `untrusted_retrieved`
+边界；`effectivePersonalization` 附加“依据片段作答并注明来源”的指令。模型、供应商、
+流式过程与消息渲染均复用 Chat 原链路。服务端 `services/knowledge-base.ts` 仅按需
+遍历文本/代码文件（不跟随符号链接，忽略隐藏目录、node_modules 等依赖目录、二进制
+与不支持扩展名；上限 500 文件、单文件 512KB、总量 4MB、4000 片段、10s 内存缓存），
+用英文词 + CJK 二元组的 BM25 排序返回 top-k 并保留无命中时的首段兜底。文件不上传、
+不复制、不建立 IndexedDB 向量库；退出只解除当前会话绑定，移除列表项不删文件或对话。
+
 ## 3. 测试策略
 
 原套件混有大量"对源码文本做正则断言"的测试（断言 CSS 选择器、app.js 源码片段），
@@ -178,6 +195,9 @@ Harness 自己直连 provider（settings.yaml 里就是 OpenAI 兼容客户端�
 - `sync-store` / `sync-client` / `sync-e2e` / `sync-idle` / `sync-route`：同步协议、
   LWW 与"晚到的删除"回归用例；
 - `dsh-service` / `harness-proxy` / `ws-proxy` / `shell-status`：Harness 生命周期与代理；
+- `knowledge-base`：Chat 本地知识库的目录浏览、文本/代码索引、跳过隐藏/依赖/二进制/
+  符号链接、CJK/英文检索排序、分块边界和 HTTP 路由校验；浏览器流程另见
+  `e2e/chat-knowledge-base.spec.ts`；
 - `code-usage`：投影缓存两种格式解析、聚合与计价（含坏文件/缺 home/目录未知单价的
   降级路径、TTL 缓存按范围分键的命中与失效、`?days` 范围裁剪与按日 `series` 分桶
   ——含"无时间戳会话留在 totals 不进 series"与"切范围不串缓存"的回归用例）；

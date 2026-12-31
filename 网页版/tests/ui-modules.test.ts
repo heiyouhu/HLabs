@@ -1175,6 +1175,19 @@ test('message-list stamps, association and user message XSS-safe rendering', asy
   assert.equal((f.w as any).__pwn, undefined);
   assert.ok(userNode.textContent.includes('<img src=x onerror='));
 
+  const clip = { name: 'clip.webm', base64: 'data:video/webm;base64,QUJD' };
+  const videoNode = ml.renderMessage({ role: 'user', content: '', video: clip });
+  const video = videoNode.querySelector('video.msg-video-preview');
+  assert.equal(video.getAttribute('src'), clip.base64);
+  assert.equal(video.controls, true);
+  const unsafeClip = ml.renderMessage({
+    role: 'user',
+    content: '',
+    video: { name: '<strong>clip</strong>', base64: 'https://example.invalid/clip.webm' },
+  });
+  assert.equal(unsafeClip.querySelector('video, strong'), null);
+  assert.ok(unsafeClip.textContent.includes('<strong>clip</strong>'));
+
   const imageOnly = ml.renderMessage({ role: 'user', content: '', images: [{ base64: 'AA' }] });
   assert.ok(imageOnly.textContent.length > 0);
   assert.equal(ml.renderMessage({ role: 'system', content: 'x' }), undefined);

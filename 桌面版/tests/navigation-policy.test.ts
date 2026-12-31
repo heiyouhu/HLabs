@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  allowsCodeMicrophone,
   classifyNavigation,
   externalHttpUrl,
   isPermissionAllowed,
@@ -53,4 +54,25 @@ test('WindowRecoveryBudget bounds crash loops over a sliding window', () => {
   assert.equal(budget.allow(), false);
   now += 10_001;
   assert.equal(budget.allow(), true);
+});
+
+test('only the trusted Code main frame may request the microphone', () => {
+  const url = BASE + '/harness/';
+  const frame = { isMainFrame: true, requestingUrl: url, securityOrigin: BASE };
+  assert.equal(allowsCodeMicrophone(url, BASE, frame, ['audio'], BASE), true);
+  for (const kinds of [[], ['unknown'], ['video'], ['audio', 'video']]) {
+    assert.equal(allowsCodeMicrophone(url, BASE, frame, kinds), false);
+  }
+  assert.equal(allowsCodeMicrophone(BASE + '/', BASE, frame, ['audio']), false);
+  assert.equal(allowsCodeMicrophone(url, BASE, { ...frame, isMainFrame: false }, ['audio']), false);
+  const other = 'http://127.0.0.1:43211';
+  assert.equal(allowsCodeMicrophone(url, BASE, frame, ['audio'], other), false);
+  assert.equal(
+    allowsCodeMicrophone(url, BASE, { ...frame, securityOrigin: other }, ['audio']),
+    false
+  );
+  assert.equal(
+    allowsCodeMicrophone(url, BASE, { ...frame, requestingUrl: other }, ['audio']),
+    false
+  );
 });

@@ -303,7 +303,7 @@
                   apiFormat: model.apiFormat,
                   thinkingDepth: window.HLabsUtils.normalizeThinkingDepth(
                     model,
-                    state.thinkingDepth
+                    model.id === state.model ? state.thinkingDepth : model.chatEffort
                   ),
                   contextWindow:
                     window.HLabsUtils.parseContextLength(model.contextLength) || undefined,

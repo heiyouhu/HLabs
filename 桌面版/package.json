@@ -1,6 +1,6 @@
 {
   "name": "hlabs-desktop",
-  "version": "3.0.0",
+  "version": "3.2.0",
   "description": "HLabs Desktop — Electron shell that boots the local HLabs server and DeepSeek Harness",
   "private": true,
   "license": "MIT",

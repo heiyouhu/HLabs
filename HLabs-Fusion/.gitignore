@@ -21,3 +21,4 @@ __pycache__/
 !qa/jarvis/
 qa/jarvis/*
 !qa/jarvis/*.cjs
+!qa/*.test.mjs

@@ -46,14 +46,6 @@ class Hub {
     this.file = path.join(dir, 'fusion-v1.json');
     this.active = new Map();
     this.pending = new Map();
-    this.status = {
-      native: false,
-      mic: false,
-      warming: false,
-      failure: '',
-      voice: '连接中',
-      vision: '连接中',
-    };
     this.data = { projects: [], tasks: [], model: null };
     if (fs.existsSync(this.file)) {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
@@ -66,7 +58,7 @@ class Hub {
     }
   }
   snapshot() {
-    return { ...this.data, status: this.status };
+    return { ...this.data };
   }
   publish(persist = true) {
     if (persist) save(this.file, this.data);
@@ -100,16 +92,6 @@ class Hub {
     this.data.tasks.unshift(t);
     this.data.tasks = this.data.tasks.filter((x, i) => i < 100 || !x.done);
     this.publish();
-  }
-  record(text) {
-    this.addTask({
-      id: randomUUID(),
-      text: '本机助手',
-      state: '本机回复',
-      time: Date.now(),
-      log: [clean(text).slice(0, 3500)],
-      done: true,
-    });
   }
   decide(id, allow) {
     const fn = this.pending.get(id);
@@ -151,10 +133,6 @@ class Hub {
         t.approval = null;
       }
       this.publish();
-      this.actions.native(
-        done && !this.active.size ? 'done' : 'progress',
-        path.basename(root) + ' · ' + state + '\n' + (line || '').slice(0, 180)
-      );
     };
     const h = new Harness(
       this.actions.base(),

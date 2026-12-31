@@ -35,8 +35,7 @@ export const CONTEXT_BUDGET_CHARS = DEFAULT_CONTEXT_BUDGET_CHARS;
 const MIN_IMAGE_WEIGHT = 200;
 const MAX_IMAGE_WEIGHT = 60_000;
 
-function imageFootprint(part: { image_url?: { url?: string } }): number {
-  const url = part.image_url?.url;
+function mediaFootprint(url?: string): number {
   if (typeof url !== 'string' || url.length === 0) return MIN_IMAGE_WEIGHT;
   const weight = url.length;
   return Math.min(Math.max(weight, MIN_IMAGE_WEIGHT), MAX_IMAGE_WEIGHT);
@@ -85,7 +84,8 @@ function contentFootprint(content: MessageContent | null | undefined): number {
   let n = 0;
   for (const part of content) {
     if (part.type === 'text') n += textFootprint(part.text);
-    else if (part.type === 'image_url') n += imageFootprint(part);
+    else if (part.type === 'image_url') n += mediaFootprint(part.image_url?.url);
+    else if (part.type === 'video_url') n += mediaFootprint(part.video_url?.url);
   }
   return n;
 }
@@ -131,10 +131,10 @@ function truncateContent(content: MessageContent | null, room: number): MessageC
   if (!Array.isArray(content)) return content;
   const parts: typeof content = [];
   let used = 0;
-  const imageParts: typeof content = [];
+  const mediaParts: typeof content = [];
   for (const part of content) {
-    if (part.type === 'image_url') {
-      imageParts.push(part);
+    if (part.type === 'image_url' || part.type === 'video_url') {
+      mediaParts.push(part);
     } else if (part.type === 'text') {
       if (used >= room) continue;
       const text = sliceByFootprint(part.text, room - used);
@@ -143,8 +143,8 @@ function truncateContent(content: MessageContent | null, room: number): MessageC
       used += textFootprint(text);
     }
   }
-  // 图片始终保留（豁免预算），追加到文本之后
-  return [...parts, ...imageParts];
+  // 图片和视频始终保留（豁免预算），追加到文本之后
+  return [...parts, ...mediaParts];
 }
 
 function truncateMessage(m: ChatMessage, room: number): ChatMessage {

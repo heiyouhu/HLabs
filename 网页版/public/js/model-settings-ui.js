@@ -608,7 +608,7 @@
       if (changed > 0) showToast(t('app.catalogMetaFilled', { n: changed }));
     } catch {
       // Catalog unreachable is a normal outcome. Leave catalogChecked unset so
-      // the next load tries again; the composer keeps the generic depth menu.
+      // the next load tries again without suggesting unverified levels.
     } finally {
       catalogEnriching = false;
     }
@@ -666,6 +666,44 @@
   }
 
   // ─── Model Settings Panel (two-column) ─────────────────────
+
+  function capabilityFields(prefix, model = {}) {
+    const edit = prefix === 'edit-model';
+    const field = edit ? 'detail-field' : 'model-modal-field';
+    const label = edit ? 'detail-field-label' : 'model-modal-label';
+    const pill = (key, title, checked) =>
+      `<label class="modality-pill"><input type="checkbox" id="${prefix}-${key}"${checked ? ' checked' : ''} />${escapeHtml(title)}</label>`;
+    const levels = window.HLabsUtils.thinkingDepthsFor(model);
+    return `
+      <div class="${field} model-capabilities">
+        <div class="${label}">${t('app.modelInputTypes')}</div>
+        <div class="modality-pills">
+          <span class="modality-pill is-locked"><input type="checkbox" checked disabled aria-label="${t('app.modalityText')}" />${t('app.modalityText')}</span>
+          ${pill('image', t('app.modalityImage'), model.inputTypes?.includes('image'))}
+          ${pill('video', t('app.modalityVideo'), model.inputTypes?.includes('video'))}
+        </div>
+        <small class="model-modal-hint video-hint">${t('app.videoHelp')}</small>
+      </div>
+      <div class="${field} model-capabilities">
+        <div class="${label}">${t('app.effortLevels')}</div>
+        <div class="modality-pills">
+          ${window.HLabsUtils.thinkingEfforts
+            .map((d) =>
+              pill(d, d === 'xhigh' ? 'XHigh' : d[0].toUpperCase() + d.slice(1), levels.includes(d))
+            )
+            .join('')}
+        </div>
+        <small class="model-modal-hint">${t('app.effortHelp')}</small>
+      </div>`;
+  }
+
+  function saveCapabilities(model, prefix) {
+    const checked = (key) => document.getElementById(`${prefix}-${key}`)?.checked;
+    model.inputTypes = ['text', ...['image', 'video'].filter(checked)];
+    const levels = window.HLabsUtils.thinkingEfforts.filter(checked);
+    model.thinkingLevels = ['none', ...levels];
+    model.thinking = levels.length > 0;
+  }
 
   function getModelSettings() {
     if (!state.modelSettings) state.modelSettings = { disabledModels: [], customProviders: [] };
@@ -832,13 +870,15 @@
           window.HLabsUtils.formatContextBadge(m.contextLength) ||
           (m.contextLength ? String(m.contextLength) : '200K');
         const vision = Array.isArray(m.inputTypes) && m.inputTypes.includes('image');
+        const video = Array.isArray(m.inputTypes) && m.inputTypes.includes('video');
         const modelOn = !settings.disabledModels.includes(m.id);
         return `
 	      <div class="model-list-item">
 	        <span class="model-list-item-name">${escapeHtml(m.displayName || m.id)}</span>
 	        <span class="model-list-item-badge">${escapeHtml(badge)}</span>
 	        ${vision ? `<span class="model-list-item-badge is-vision">${escapeHtml(t('app.modalityImage'))}</span>` : ''}
-	        <div class="model-list-item-actions">
+	        ${video ? `<span class="model-list-item-badge is-vision">${escapeHtml(t('app.modalityVideo'))}</span>` : ''}
+        <div class="model-list-item-actions">
 	          <button class="model-list-item-icon" data-action="test-model" data-model="${escapeAttr(m.id)}" data-provider="${escapeAttr(p.id)}" type="button" title="${t('app.testConn')}">
 	            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
 	          </button>
@@ -1066,13 +1106,7 @@
           <div class="detail-field-label">${window.HLabsUtils.t('app.maxOutputTokens')}</div>
           <input class="detail-field-input" id="edit-model-maxout" type="text" inputMode="numeric" value="${escapeAttr(model.maxOutputTokens || '')}" placeholder="${window.HLabsUtils.t('app.maxOutPlaceholder')}" maxlength="20" />
         </div>
-        <div class="detail-field">
-          <div class="detail-field-label">${window.HLabsUtils.t('app.modelInputTypes')}</div>
-          <div class="modality-pills">
-            <span class="modality-pill is-locked"><input type="checkbox" checked disabled aria-label="${window.HLabsUtils.t('app.modalityText')}" />${window.HLabsUtils.t('app.modalityText')}<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
-            <label class="modality-pill"><input type="checkbox" id="edit-model-image"${!Array.isArray(model.inputTypes) || model.inputTypes.includes('image') ? ' checked' : ''} />${window.HLabsUtils.t('app.modalityImage')}</label>
-          </div>
-        </div>
+        ${capabilityFields('edit-model', model)}
         <div class="detail-field">
           <div class="detail-field-label">${window.HLabsUtils.t('app.modelOutputTypes')}</div>
           <div class="modality-pills">
@@ -1112,8 +1146,7 @@
       const maxOut = document.getElementById('edit-model-maxout')?.value.trim();
       if (maxOut) model2.maxOutputTokens = maxOut;
       else delete model2.maxOutputTokens;
-      const imageOn = document.getElementById('edit-model-image')?.checked;
-      model2.inputTypes = imageOn ? ['text', 'image'] : ['text'];
+      saveCapabilities(model2, 'edit-model');
       saveModelSettings().then(() => renderModelSettings());
     } else if (action === 'delete-provider') {
       if (!confirm(t('app.confirmDeleteProvider'))) return;
@@ -1166,15 +1199,7 @@
           </div>
           <details class="model-modal-advanced">
             <summary>${escapeHtml(t('app.advancedConfig'))}</summary>
-            <div class="model-modal-field">
-              <span class="model-modal-label">${escapeHtml(t('app.modelInputTypes'))}</span>
-              <div class="modality-pills">
-                <span class="modality-pill is-locked"><input type="checkbox" checked disabled aria-label="${t('app.modalityText')}" />${escapeHtml(t('app.modalityText'))}<svg width="11" height="11" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg></span>
-                <label class="modality-pill"><input type="checkbox" id="mm-image" checked />${escapeHtml(t('app.modalityImage'))}</label>
-                <span class="modality-pill is-disabled" title="${escapeAttr(t('app.modalityUnsupported'))}">${escapeHtml(t('app.modalityVideo'))}</span>
-                <span class="modality-pill is-disabled" title="${escapeAttr(t('app.modalityUnsupported'))}">${escapeHtml(t('app.modalityPdf'))}</span>
-              </div>
-            </div>
+            ${capabilityFields('mm')}
           </details>
         </div>
         <footer class="model-modal-foot">
@@ -1192,7 +1217,21 @@
     const idInput = $('#mm-id');
     const ctxInput = $('#mm-ctx');
     const maxOutInput = $('#mm-maxout');
-    const imageInput = $('#mm-image');
+    const capabilities = ['image', 'video', ...window.HLabsUtils.thinkingEfforts];
+    const touched = new Set();
+    for (const key of capabilities) {
+      $('#mm-' + key)?.addEventListener('change', () => touched.add(key));
+    }
+    const resetCapabilities = () => {
+      pendingMetaId = '';
+      pendingFetch = null;
+      pendingMeta = null;
+      for (const key of capabilities) {
+        const input = $('#mm-' + key);
+        if (input && !touched.has(key)) input.checked = false;
+      }
+    };
+    idInput?.addEventListener('input', resetCapabilities);
     const smartInput = $('#mm-smart');
     const smartHint = $('#mm-smart-hint');
     let pendingMeta = null;
@@ -1204,12 +1243,13 @@
       if (smartHint) smartHint.hidden = !smartInput?.checked;
     };
     syncSmartHint();
-    smartInput?.addEventListener('change', syncSmartHint);
+    smartInput?.addEventListener('change', () => {
+      syncSmartHint();
+      if (!smartInput.checked) resetCapabilities();
+      else if (idInput.value.trim()) void fetchSmartMeta(idInput.value.trim());
+    });
 
     // 智能配置：失焦查一次目录，只补空缺——用户已改过的字段不动。
-    // 6 秒客户端超时：目录拉取在最坏情况下（代理挡了 models.dev）要十几秒，
-    // 表单不能为此干等——查不到就保持手填值，用户照常能保存。思考等级没有表单
-    // 字段，挂在 pendingMeta 上，保存时一并写入模型。
     const applySmartMeta = (meta) => {
       if (!meta || typeof meta !== 'object') return;
       if (
@@ -1223,8 +1263,15 @@
       if (maxOutInput && meta.maxOutputTokens && !maxOutInput.value.trim()) {
         maxOutInput.value = meta.maxOutputTokens;
       }
-      if (imageInput && Array.isArray(meta.inputTypes)) {
-        imageInput.checked = meta.inputTypes.includes('image');
+      const levels = window.HLabsUtils.thinkingDepthsFor(meta);
+      for (const key of capabilities) {
+        const input = $('#mm-' + key);
+        if (input && !touched.has(key)) {
+          input.checked =
+            key === 'image' || key === 'video'
+              ? Boolean(meta.inputTypes?.includes(key))
+              : levels.includes(key);
+        }
       }
     };
     const fetchSmartMeta = (id) => {
@@ -1240,7 +1287,8 @@
       })
         .then((r) => r.json())
         .then((d) => {
-          if (idInput.value.trim() !== id) return pendingMeta;
+          if (!smartInput?.checked || idInput.value.trim() !== id || pendingMetaId !== id)
+            return null;
           pendingMeta = d?.meta || {};
           applySmartMeta(pendingMeta);
           return pendingMeta;
@@ -1272,7 +1320,8 @@
           idInput.value = '';
           ctxInput.value = '200000';
           maxOutInput.value = '';
-          imageInput.checked = true;
+          touched.clear();
+          resetCapabilities();
           idInput.focus();
           return;
         }
@@ -1285,6 +1334,7 @@
           return;
         }
         const finishSave = (meta) => {
+          if (idInput.value.trim() !== name || !overlay.isConnected) return;
           const prov2 = getModelSettings().customProviders.find((p) => p.id === pid);
           if (!prov2) return;
           if (!Array.isArray(prov2.models)) prov2.models = [];
@@ -1297,10 +1347,7 @@
           if (ctx) entry.contextLength = ctx;
           const maxOut = maxOutInput.value.trim();
           if (maxOut) entry.maxOutputTokens = maxOut;
-          entry.inputTypes = imageInput.checked ? ['text', 'image'] : ['text'];
-          // Catalog fills only gaps, and treats the form default 200000 as a
-          // gap. A window the user actually typed is left alone. Thinking
-          // levels have no field — they land here or not at all.
+          saveCapabilities(entry, 'mm');
           if (smartInput?.checked && meta && typeof meta === 'object') {
             entry.catalogChecked = true;
             window.HLabsLocalProviders?.applyCatalogMeta?.(entry, meta);

@@ -31,9 +31,9 @@ export async function stubChat(page: Page, frames: string): Promise<void> {
  * Seeding writes IndexedDB and reloads: `modelSettings` lives in the settings
  * store, not localStorage, and the app only reads it during init.
  */
-export async function seedModel(page: Page): Promise<void> {
+export async function seedModel(page: Page, includeTextOnly = false): Promise<void> {
   await page.goto('/');
-  await page.evaluate(async () => {
+  await page.evaluate(async (withTextOnly) => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {
       const request = indexedDB.open('hlabs');
       request.onsuccess = () => resolve(request.result);
@@ -45,6 +45,7 @@ export async function seedModel(page: Page): Promise<void> {
         key: 'modelSettings',
         value: {
           disabledModels: [],
+          ...(withTextOnly ? { sharedEffort: 'max' } : {}),
           customProviders: [
             {
               id: 'e2e-provider',
@@ -52,7 +53,24 @@ export async function seedModel(page: Page): Promise<void> {
               baseUrl: 'http://127.0.0.1:9/v1',
               apiKey: 'e2e-key',
               apiFormat: 'openai',
-              models: [{ id: 'e2e-model', displayName: 'E2E Model' }],
+              models: [
+                {
+                  id: 'e2e-model',
+                  displayName: 'E2E Model',
+                  thinkingLevels: ['none', 'high', 'max'],
+                  inputTypes: ['text', 'image'],
+                },
+                ...(withTextOnly
+                  ? [
+                      {
+                        id: 'text-only',
+                        displayName: 'Text only',
+                        inputTypes: ['text'],
+                        catalogChecked: true,
+                      },
+                    ]
+                  : []),
+              ],
             },
           ],
         },
@@ -62,7 +80,7 @@ export async function seedModel(page: Page): Promise<void> {
       tx.onerror = () => reject(tx.error);
     });
     db.close();
-  });
+  }, includeTextOnly);
   await page.reload();
 }
 
